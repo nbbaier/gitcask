@@ -47,7 +47,7 @@ export async function handleQueueMessage(
     repo: `${repo.owner}/${repo.name}`,
   });
 
-  const result = await dispatch(job_id, repo, env);
+  const result = await dispatch(job_id, repo, env, attempt);
   if (result.accepted) {
     console.log("[queue] container accepted job", { job_id });
     message.ack();
@@ -60,7 +60,13 @@ export async function handleQueueMessage(
     error: errorMsg,
   });
 
-  const failure = await recordFailure(db, env.JOB_QUEUE, job_id, errorMsg);
+  const failure = await recordFailure(
+    db,
+    env.JOB_QUEUE,
+    job_id,
+    errorMsg,
+    attempt
+  );
   if (!failure.ok) {
     console.error("[queue] could not record dispatch failure", {
       job_id,

@@ -6,6 +6,7 @@ import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { postWorkerJson } from "./callback.ts";
 
 interface BackupRequest {
+  attempt: number;
   callback_token: string;
   callback_url: string;
   job_id: string;
@@ -133,6 +134,7 @@ console.log(`Container service listening on port ${server.port}`);
 
 async function processBackup(payload: BackupRequest): Promise<void> {
   const {
+    attempt,
     job_id,
     owner,
     repo,
@@ -277,6 +279,7 @@ async function processBackup(payload: BackupRequest): Promise<void> {
 
     // 7. Callback to worker with success
     await sendCallback(callback_url, callback_token, {
+      attempt,
       job_id,
       success: true,
       sha256,
@@ -289,6 +292,7 @@ async function processBackup(payload: BackupRequest): Promise<void> {
     console.error(`Backup failed for ${owner}/${repo}:`, err);
     // Callback with failure
     await sendCallback(callback_url, callback_token, {
+      attempt,
       job_id,
       success: false,
       error: err instanceof Error ? err.message : String(err),

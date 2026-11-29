@@ -8,9 +8,11 @@ type DispatchResult = { accepted: true } | { accepted: false; error: string };
 function buildContainerRequest(
   jobId: string,
   repo: Repo,
-  env: Env
+  env: Env,
+  attempt: number
 ): ContainerRequest {
   return {
+    attempt,
     job_id: jobId,
     owner: repo.owner,
     repo: repo.name,
@@ -31,9 +33,10 @@ function buildContainerRequest(
 export async function dispatch(
   jobId: string,
   repo: Repo,
-  env: Env
+  env: Env,
+  attempt: number
 ): Promise<DispatchResult> {
-  const payload = buildContainerRequest(jobId, repo, env);
+  const payload = buildContainerRequest(jobId, repo, env, attempt);
 
   try {
     const id = env.CONTAINER.idFromName("backup");

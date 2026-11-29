@@ -156,17 +156,23 @@ async function reportPermanentFailure(
 app.post("/:id/complete", async (c) => {
   const jobId = c.req.param("id");
   const payload = await c.req.json<ContainerCallbackPayload>();
+  const attempt = payload.attempt;
 
   console.log("[callback] received", {
     job_id: jobId,
+    attempt,
     success: payload.success,
     error: payload.error,
   });
 
+  if (!(Number.isInteger(attempt) && attempt >= 1)) {
+    return c.json({ error: "Invalid attempt" }, 400);
+  }
+
   const db = drizzle(c.env.DB);
 
   if (payload.success) {
-    const result = await markCompleted(db, jobId);
+    const result = await markCompleted(db, jobId, attempt);
     if (!result.ok) {
       console.log("[callback] rejected", {
         job_id: jobId,
@@ -189,7 +195,13 @@ app.post("/:id/complete", async (c) => {
 
   // Failure path
   const error = payload.error ?? "Unknown error";
-  const failure = await recordFailure(db, c.env.JOB_QUEUE, jobId, error);
+  const failure = await recordFailure(
+    db,
+    c.env.JOB_QUEUE,
+    jobId,
+    error,
+    attempt
+  );
   if (!failure.ok) {
     console.log("[callback] rejected", {
       job_id: jobId,

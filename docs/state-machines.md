@@ -48,12 +48,12 @@ Values: `jobs.status` plus `jobs.attempt` (1–4) and `jobs.deadline_at`. `markR
 | --- | --- | --- | --- | --- | --- |
 | (none) | Enqueue | Partial unique index allows the insert | `queued` | Insert, then `queue.send`. Delete the row if send throws | `src/services/job-lifecycle.ts:96-124` |
 | `queued` | Queue delivery | Status, idempotency key, and attempt still match | `running` | Refresh `deadline_at` | `src/services/job-lifecycle.ts:160-176` |
-| `queued` | Deadline sweep | `deadline_at` is due and status is still `queued` | `failed` | Run error: stuck in queue | `src/services/job-lifecycle.ts:405-428` |
-| `running` | Dispatch or callback failure, attempt &lt; 4 | Status still `running` and attempt unchanged | `queued` | Delayed queue message. If that send throws, the same row becomes `failed` | `src/services/job-lifecycle.ts:289-364` |
-| `running` | Failure, attempt = 4 | Same attempt still `running` | `failed` | Run stores the error | `src/services/job-lifecycle.ts:369-390` |
-| `running` | Success callback | Status still `running` | `completed` | One run, then artifact and `latest.json` | `src/services/job-lifecycle.ts:223-245`, `src/routes/callback.ts:170-189` |
-| `running` | Deadline sweep | `deadline_at` is due and status is still `running` | `failed` | Run error: no callback | `src/services/job-lifecycle.ts:431-455` |
-| `queued` or `running` | Cancel | Status still `queued` or `running` | `failed` | Run error: manually cancelled | `src/services/job-lifecycle.ts:483-496` |
+| `queued` | Deadline sweep | `deadline_at` is due and status is still `queued` | `failed` | Run error: stuck in queue | `src/services/job-lifecycle.ts:420-444` |
+| `running` | Dispatch or callback failure, attempt &lt; 4 | Status still `running` and the callback names that same attempt | `queued` | Delayed queue message. A replay for an older attempt is rejected. If that send throws, the same row becomes `failed` | `src/services/job-lifecycle.ts:294-382` |
+| `running` | Failure, attempt = 4 | Same attempt still `running` | `failed` | Run stores the error | `src/services/job-lifecycle.ts:385-407` |
+| `running` | Success callback | Status still `running` and the callback names that same attempt | `completed` | One run, then artifact and `latest.json` | `src/services/job-lifecycle.ts:223-244`, `src/routes/callback.ts:174-193` |
+| `running` | Deadline sweep | `deadline_at` is due and status is still `running` | `failed` | Run error: no callback | `src/services/job-lifecycle.ts:447-471` |
+| `queued` or `running` | Cancel | Status still `queued` or `running` | `failed` | Run error: manually cancelled | `src/services/job-lifecycle.ts:499-512` |
 | `completed` or `failed` | Any of the above | The conditional update matches nothing | unchanged | `409` or `not-running` / `already-*` | The `where` clauses above |
 
 ### Invariants
@@ -138,6 +138,8 @@ Application replay: `test/job-lifecycle.test.ts` ("does not leave a stage on a j
 Local phases in `processBackup`: clone, archive, hash, upload, fetch metadata, upload metadata, callback. `recentJobs` is a 20-entry debug log. Progress and the final callback go through `postWorkerJson` (`container/callback.ts:1-35`): three attempts, retry on network errors and HTTP 5xx, no retry on 4xx.
 
 Invariant intended: a finished upload eventually becomes a `completed` job with an artifact, or a `failed` job if the backup itself failed.
+
+A complete callback names the attempt the container was given. `recordFailure` and `markCompleted` apply only while that attempt is still `running`, so a retried failure that arrives after the next attempt has started does not fail the new attempt.
 
 What still does not hold: if every callback attempt fails, the job stays `running` until the deadline sweep marks it failed. The tarball can already be in R2 with no artifact row. A success body that arrives after that sweep is rejected, because the job is no longer `running`. Tests cover the retry helper (`test/container-callback.test.ts`), not a live container.
 

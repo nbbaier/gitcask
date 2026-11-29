@@ -436,6 +436,7 @@ describe("Gitcask API", () => {
       const req = makeRequest(`/internal/jobs/${jobId}/complete`, {
         method: "POST",
         body: JSON.stringify({
+          attempt: 1,
           job_id: jobId,
           success: true,
           sha256: "abc123",
@@ -513,6 +514,7 @@ describe("Gitcask API", () => {
       const req = makeRequest(`/internal/jobs/${jobId}/complete`, {
         method: "POST",
         body: JSON.stringify({
+          attempt: 1,
           job_id: jobId,
           success: false,
           error: "git clone failed",
@@ -536,6 +538,46 @@ describe("Gitcask API", () => {
         .first<{ status: string; attempt: number }>();
       expect(job?.status).toBe("queued");
       expect(job?.attempt).toBe(2);
+    });
+
+    it("rejects a failure callback for an earlier attempt", async () => {
+      const repoId = crypto.randomUUID();
+      const jobId = crypto.randomUUID();
+      const ts = new Date().toISOString();
+
+      await env.DB.prepare(
+        "INSERT INTO repos (id, owner, name, interval_minutes, enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(repoId, "test-owner", "test-repo", 60, 1, ts, ts, ts)
+        .run();
+
+      await env.DB.prepare(
+        "INSERT INTO jobs (id, repo_id, trigger_source, idempotency_key, status, attempt, deadline_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(jobId, repoId, "manual", "test-key", "running", 2, ts, ts, ts)
+        .run();
+
+      const req = makeRequest(`/internal/jobs/${jobId}/complete`, {
+        method: "POST",
+        body: JSON.stringify({
+          attempt: 1,
+          job_id: jobId,
+          success: false,
+          error: "git clone failed",
+        }),
+      });
+
+      const ctx = createExecutionContext();
+      const res = await worker.fetch(req, env, ctx);
+      await waitOnExecutionContext(ctx);
+
+      expect(res.status).toBe(409);
+      const job = await env.DB.prepare(
+        "SELECT status, attempt FROM jobs WHERE id = ?"
+      )
+        .bind(jobId)
+        .first<{ attempt: number; status: string }>();
+      expect(job).toEqual({ status: "running", attempt: 2 });
     });
   });
 

@@ -137,7 +137,8 @@ describe("job lifecycle", () => {
       db,
       { send: () => Promise.reject(new Error("queue down")) } as never,
       jobId,
-      "clone failed"
+      "clone failed",
+      1
     );
 
     expect(result).toMatchObject({
@@ -161,7 +162,7 @@ describe("job lifecycle", () => {
     const db = drizzle(env.DB);
 
     await Promise.all([
-      markCompleted(db, jobId),
+      markCompleted(db, jobId, 1),
       markFailedByDeadline(db, jobId),
     ]);
 
@@ -191,8 +192,8 @@ describe("job lifecycle", () => {
     };
 
     await Promise.all([
-      recordFailure(db, queue as never, jobId, "clone failed"),
-      recordFailure(db, queue as never, jobId, "clone failed"),
+      recordFailure(db, queue as never, jobId, "clone failed", 1),
+      recordFailure(db, queue as never, jobId, "clone failed", 1),
     ]);
 
     expect(calls).toBe(1);
@@ -204,6 +205,42 @@ describe("job lifecycle", () => {
     expect(job).toEqual({ status: "queued", attempt: 2 });
   });
 
+  it("ignores a failure callback for an attempt that is no longer running", async () => {
+    const repoId = await seedRepo();
+    const jobId = await seedJob(repoId, "running", { attempt: 2 });
+    const db = drizzle(env.DB);
+    let calls = 0;
+    const queue = {
+      send: () => {
+        calls += 1;
+        return Promise.resolve();
+      },
+    };
+
+    const result = await recordFailure(
+      db,
+      queue as never,
+      jobId,
+      "clone failed",
+      1
+    );
+
+    expect(result).toEqual({ ok: false, reason: "attempt-mismatch" });
+    expect(calls).toBe(0);
+    const job = await env.DB.prepare(
+      "SELECT status, attempt FROM jobs WHERE id = ?"
+    )
+      .bind(jobId)
+      .first<{ attempt: number; status: string }>();
+    expect(job).toEqual({ status: "running", attempt: 2 });
+    const runs = await env.DB.prepare(
+      "SELECT COUNT(*) as count FROM runs WHERE job_id = ?"
+    )
+      .bind(jobId)
+      .first<{ count: number }>();
+    expect(runs?.count).toBe(0);
+  });
+
   it("does not leave a stage on a job that completed during the progress report", async () => {
     const repoId = await seedRepo();
     const jobId = await seedJob(repoId, "running");
@@ -213,6 +250,7 @@ describe("job lifecycle", () => {
     await Promise.all([
       worker.fetch(
         jsonRequest(`/internal/jobs/${jobId}/complete`, {
+          attempt: 1,
           job_id: jobId,
           success: true,
           sha256: "abc",

@@ -201,11 +201,13 @@ export type MarkCompletedResult =
       finishedAt: string;
     }
   | NotFound
-  | WrongStatus<"not-running">;
+  | WrongStatus<"not-running">
+  | WrongStatus<"attempt-mismatch">;
 
 export async function markCompleted(
   db: DB,
-  jobId: string
+  jobId: string,
+  expectedAttempt: number
 ): Promise<MarkCompletedResult> {
   const [job] = await db
     .select()
@@ -218,6 +220,9 @@ export async function markCompleted(
   if (job.status !== "running") {
     return { ok: false, reason: "not-running" };
   }
+  if (job.attempt !== expectedAttempt) {
+    return { ok: false, reason: "attempt-mismatch" };
+  }
 
   const timestamp = now();
   const updated = await db
@@ -229,7 +234,13 @@ export async function markCompleted(
       deadline_at: null,
       updated_at: timestamp,
     })
-    .where(and(eq(schema.jobs.id, jobId), eq(schema.jobs.status, "running")))
+    .where(
+      and(
+        eq(schema.jobs.id, jobId),
+        eq(schema.jobs.status, "running"),
+        eq(schema.jobs.attempt, expectedAttempt)
+      )
+    )
     .returning({ id: schema.jobs.id });
 
   if (updated.length === 0) {
@@ -252,7 +263,8 @@ export type FailureOutcome =
 export type RecordFailureResult =
   | { ok: true; outcome: FailureOutcome }
   | NotFound
-  | WrongStatus<"not-running">;
+  | WrongStatus<"not-running">
+  | WrongStatus<"attempt-mismatch">;
 
 const terminalJobUpdate = {
   stage: null,
@@ -264,7 +276,8 @@ export async function recordFailure(
   db: DB,
   queue: JobQueue,
   jobId: string,
-  error: string
+  error: string,
+  expectedAttempt: number
 ): Promise<RecordFailureResult> {
   const [job] = await db
     .select()
@@ -278,12 +291,15 @@ export async function recordFailure(
   if (job.status !== "running") {
     return { ok: false, reason: "not-running" };
   }
+  if (job.attempt !== expectedAttempt) {
+    return { ok: false, reason: "attempt-mismatch" };
+  }
 
   const timestamp = now();
   const stillThisAttempt = and(
     eq(schema.jobs.id, jobId),
     eq(schema.jobs.status, "running"),
-    eq(schema.jobs.attempt, job.attempt)
+    eq(schema.jobs.attempt, expectedAttempt)
   );
 
   if (job.attempt < MAX_ATTEMPTS) {

@@ -1,0 +1,34 @@
+{
+  "id": "jobProgress",
+  "initial": "open",
+  "context": {
+    "status": "running",
+    "runs": 0,
+    "progressArmed": false,
+    "completeArmed": false,
+    "stageStuck": false
+  },
+  "states": {
+    "open": {
+      "on": {
+        "ARM_PROGRESS": {
+          "guard": "canArmProgress",
+          "actions": ["armProgress"]
+        },
+        "COMMIT_PROGRESS": {
+          "guard": "progressArmed",
+          "actions": ["commitProgress"]
+        },
+        "ARM_COMPLETE": {
+          "guard": "canArmComplete",
+          "actions": ["armComplete"]
+        },
+        "COMMIT_COMPLETE": {
+          "guard": "completeArmed",
+          "actions": ["commitComplete"]
+        },
+        "TICK": {}
+      }
+    }
+  }
+}

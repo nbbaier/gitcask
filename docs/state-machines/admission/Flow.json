@@ -1,0 +1,18 @@
+{
+  "id": "admission",
+  "initial": "open",
+  "context": { "active": 0, "aArmed": false, "bArmed": false },
+  "states": {
+    "open": {
+      "on": {
+        "A_CHECK": { "guard": "aCanCheck", "actions": ["aArm"] },
+        "A_INSERT": { "guard": "aCanInsert", "actions": ["aInsert"] },
+        "B_CHECK": { "guard": "bCanCheck", "actions": ["bArm"] },
+        "B_INSERT": { "guard": "bCanInsert", "actions": ["bInsert"] },
+        "SCHEDULE": { "guard": "canSchedule", "actions": ["schedule"] },
+        "FINISH": { "guard": "hasActive", "actions": ["finish"] },
+        "TICK": {}
+      }
+    }
+  }
+}

@@ -193,6 +193,6 @@ sh scripts/stately-check check Flow.json --rules after.rules.json --out after-ru
 sh scripts/stately-check compare before-run after-run
 ```
 
-The models used for the three comparisons are the XState v6 configs and rules under `.scratch/state-machines/{terminal,admission,progress}/` in the agent workspace. They are estimates of the source, including the pre-fix commits. The current-code rules are the `after.rules.json` files. Counts above are from those `check-report.json` summaries.
+The models are in `docs/state-machines/{terminal,admission,progress}/`. Each directory has `Flow.json`, `before.rules.json`, and `after.rules.json`. They are estimates of the source, including the pre-fix commits. The current-code rules are the `after.rules.json` files. The configuration and step counts above come from the local `check-report.json` for those inputs. The run directories are not committed; pass a new empty directory to `--out`.
 
 No Stately connection was available, so nothing was saved to a Stately project. To view a diagram, import the `Flow.json` config into the Stately editor. In Claude Code, run `/mcp` and authenticate `stately`. In Codex, run `codex mcp login stately`.

@@ -1,0 +1,48 @@
+{
+  "context": {
+    "status": ["running", "completed"],
+    "runs": { "min": 0, "max": 2 },
+    "progressArmed": "bool",
+    "completeArmed": "bool",
+    "stageStuck": "bool"
+  },
+  "guards": {
+    "canArmProgress": "status == 'running' && progressArmed == false",
+    "progressArmed": "progressArmed == true",
+    "canArmComplete": "status == 'running' && completeArmed == false",
+    "completeArmed": "completeArmed == true"
+  },
+  "actions": {
+    "armProgress": { "progressArmed": "true" },
+    "commitProgress": {
+      "stageStuck": "status != 'running' ? true : stageStuck",
+      "progressArmed": "false"
+    },
+    "armComplete": { "completeArmed": "true" },
+    "commitComplete": {
+      "runs": "runs + 1",
+      "status": "'completed'",
+      "completeArmed": "false"
+    }
+  },
+  "citations": {
+    "canArmProgress": "src/routes/callback.ts:41-51",
+    "progressArmed": "src/routes/callback.ts:41-51",
+    "commitProgress": "src/routes/callback.ts:41-51",
+    "canArmComplete": "src/services/job-lifecycle.ts:218",
+    "completeArmed": "src/services/job-lifecycle.ts:218",
+    "commitComplete": "src/services/job-lifecycle.ts:223-233"
+  },
+  "fairness": "none",
+  "assumptions": [
+    "Pre-fix estimate: progress reads running, then updates stage by id with no status predicate."
+  ],
+  "rules": [
+    {
+      "id": "NoStageOnCompleted",
+      "kind": "never",
+      "description": "A completed job has no stage.",
+      "when": "stageStuck"
+    }
+  ]
+}

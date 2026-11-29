@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, lte, or } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 // biome-ignore lint/performance/noNamespaceImport: schema is consumed as a namespace
 import * as schema from "../db/schema.ts";
@@ -12,17 +12,78 @@ const MAX_ATTEMPTS = 4;
 const DEADLINE_MS = 15 * 60 * 1000;
 const retryBackoffMs = (attempt: number): number => 2 ** attempt * 1000;
 
+const STUCK_QUEUE_ERROR =
+  "Job stuck in queue past deadline (queue message lost or send failed)";
+const DEADLINE_ERROR = "Job exceeded deadline without callback";
+
 const computeDeadline = (fromMs = Date.now()): string =>
   new Date(fromMs + DEADLINE_MS).toISOString();
 
 const now = (): string => new Date().toISOString();
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) {
+    const cause = error.cause instanceof Error ? error.cause.message : "";
+    return `${error.message} ${cause}`;
+  }
+  return String(error);
+}
+
+function isActiveJobConflict(error: unknown): boolean {
+  return errorText(error).includes("UNIQUE constraint failed");
+}
+
+interface JobRunSource {
+  created_at: string;
+  id: string;
+  repo_id: string;
+}
+
+async function insertRun(
+  db: DB,
+  job: JobRunSource,
+  timestamp: string,
+  status: "completed" | "failed",
+  error?: string
+): Promise<string> {
+  const runId = crypto.randomUUID();
+  await db.insert(schema.runs).values({
+    id: runId,
+    repo_id: job.repo_id,
+    job_id: job.id,
+    status,
+    started_at: job.created_at,
+    finished_at: timestamp,
+    ...(error === undefined ? {} : { error }),
+    created_at: timestamp,
+  });
+  return runId;
+}
+
+async function missRunning(
+  db: DB,
+  jobId: string
+): Promise<NotFound | WrongStatus<"not-running">> {
+  const [job] = await db
+    .select({ id: schema.jobs.id })
+    .from(schema.jobs)
+    .where(eq(schema.jobs.id, jobId));
+  if (!job) {
+    return { ok: false, reason: "not-found" };
+  }
+  return { ok: false, reason: "not-running" };
+}
+
+export type EnqueueJobResult =
+  | { ok: true; jobId: string }
+  | { ok: false; reason: "active-job" | "queue-failed" };
 
 export async function enqueueJob(
   db: DB,
   queue: JobQueue,
   repoId: string,
   triggerSource: TriggerSource
-): Promise<string> {
+): Promise<EnqueueJobResult> {
   const jobId = crypto.randomUUID();
   const timestamp = now();
   const message: QueueMessage = {
@@ -33,20 +94,37 @@ export async function enqueueJob(
     trigger_source: triggerSource,
   };
 
-  await db.insert(schema.jobs).values({
-    id: jobId,
-    repo_id: repoId,
-    trigger_source: triggerSource,
-    idempotency_key: message.idempotency_key,
-    status: "queued",
-    attempt: 1,
-    deadline_at: computeDeadline(),
-    created_at: timestamp,
-    updated_at: timestamp,
-  });
+  try {
+    await db.insert(schema.jobs).values({
+      id: jobId,
+      repo_id: repoId,
+      trigger_source: triggerSource,
+      idempotency_key: message.idempotency_key,
+      status: "queued",
+      attempt: 1,
+      deadline_at: computeDeadline(),
+      created_at: timestamp,
+      updated_at: timestamp,
+    });
+  } catch (error) {
+    if (isActiveJobConflict(error)) {
+      return { ok: false, reason: "active-job" };
+    }
+    throw error;
+  }
 
-  await queue.send(message);
-  return jobId;
+  try {
+    await queue.send(message);
+  } catch (error) {
+    await db.delete(schema.jobs).where(eq(schema.jobs.id, jobId));
+    console.error("[lifecycle] queue send failed", {
+      job_id: jobId,
+      error: errorText(error),
+    });
+    return { ok: false, reason: "queue-failed" };
+  }
+
+  return { ok: true, jobId };
 }
 
 interface NotFound {
@@ -98,7 +176,6 @@ export async function markRunning(
     return { ok: true };
   }
 
-  // Transition didn't happen — diagnose by reading current state.
   const [job] = await db
     .select()
     .from(schema.jobs)
@@ -143,7 +220,7 @@ export async function markCompleted(
   }
 
   const timestamp = now();
-  await db
+  const updated = await db
     .update(schema.jobs)
     .set({
       status: "completed",
@@ -152,19 +229,14 @@ export async function markCompleted(
       deadline_at: null,
       updated_at: timestamp,
     })
-    .where(eq(schema.jobs.id, jobId));
+    .where(and(eq(schema.jobs.id, jobId), eq(schema.jobs.status, "running")))
+    .returning({ id: schema.jobs.id });
 
-  const runId = crypto.randomUUID();
-  await db.insert(schema.runs).values({
-    id: runId,
-    repo_id: job.repo_id,
-    job_id: jobId,
-    status: "completed",
-    started_at: job.created_at,
-    finished_at: timestamp,
-    created_at: timestamp,
-  });
+  if (updated.length === 0) {
+    return missRunning(db, jobId);
+  }
 
+  const runId = await insertRun(db, job, timestamp, "completed");
   return {
     ok: true,
     runId,
@@ -182,7 +254,12 @@ export type RecordFailureResult =
   | NotFound
   | WrongStatus<"not-running">;
 
-// On retry, the job is re-enqueued with backoff before returning.
+const terminalJobUpdate = {
+  stage: null,
+  stage_updated_at: null,
+  deadline_at: null,
+} as const;
+
 export async function recordFailure(
   db: DB,
   queue: JobQueue,
@@ -203,10 +280,15 @@ export async function recordFailure(
   }
 
   const timestamp = now();
+  const stillThisAttempt = and(
+    eq(schema.jobs.id, jobId),
+    eq(schema.jobs.status, "running"),
+    eq(schema.jobs.attempt, job.attempt)
+  );
 
   if (job.attempt < MAX_ATTEMPTS) {
     const nextAttempt = job.attempt + 1;
-    await db
+    const updated = await db
       .update(schema.jobs)
       .set({
         status: "queued",
@@ -216,46 +298,89 @@ export async function recordFailure(
         deadline_at: computeDeadline(),
         updated_at: timestamp,
       })
-      .where(eq(schema.jobs.id, jobId));
+      .where(stillThisAttempt)
+      .returning({ id: schema.jobs.id });
+
+    if (updated.length === 0) {
+      return missRunning(db, jobId);
+    }
 
     const delayMs = retryBackoffMs(job.attempt);
-    await queue.send(
-      {
-        job_id: jobId,
-        repo_id: job.repo_id,
-        idempotency_key: job.idempotency_key,
-        attempt: nextAttempt,
-        trigger_source: job.trigger_source,
-      },
-      { delaySeconds: Math.ceil(delayMs / 1000) }
-    );
+    try {
+      await queue.send(
+        {
+          job_id: jobId,
+          repo_id: job.repo_id,
+          idempotency_key: job.idempotency_key,
+          attempt: nextAttempt,
+          trigger_source: job.trigger_source,
+        },
+        { delaySeconds: Math.ceil(delayMs / 1000) }
+      );
+    } catch (sendError) {
+      const failed = await db
+        .update(schema.jobs)
+        .set({
+          status: "failed",
+          ...terminalJobUpdate,
+          updated_at: timestamp,
+        })
+        .where(
+          and(
+            eq(schema.jobs.id, jobId),
+            eq(schema.jobs.status, "queued"),
+            eq(schema.jobs.attempt, nextAttempt)
+          )
+        )
+        .returning({
+          id: schema.jobs.id,
+          repo_id: schema.jobs.repo_id,
+          created_at: schema.jobs.created_at,
+        });
+
+      const [failedJob] = failed;
+      if (!failedJob) {
+        return {
+          ok: true,
+          outcome: { kind: "retry", nextAttempt, delayMs },
+        };
+      }
+
+      await insertRun(
+        db,
+        failedJob,
+        timestamp,
+        "failed",
+        `Failed to re-enqueue retry: ${errorText(sendError)}`
+      );
+      return {
+        ok: true,
+        outcome: {
+          kind: "gave-up",
+          repoId: job.repo_id,
+          attempts: job.attempt,
+        },
+      };
+    }
 
     return { ok: true, outcome: { kind: "retry", nextAttempt, delayMs } };
   }
 
-  await db
+  const updated = await db
     .update(schema.jobs)
     .set({
       status: "failed",
-      stage: null,
-      stage_updated_at: null,
-      deadline_at: null,
+      ...terminalJobUpdate,
       updated_at: timestamp,
     })
-    .where(eq(schema.jobs.id, jobId));
+    .where(stillThisAttempt)
+    .returning({ id: schema.jobs.id });
 
-  const runId = crypto.randomUUID();
-  await db.insert(schema.runs).values({
-    id: runId,
-    repo_id: job.repo_id,
-    job_id: jobId,
-    status: "failed",
-    started_at: job.created_at,
-    finished_at: timestamp,
-    error,
-    created_at: timestamp,
-  });
+  if (updated.length === 0) {
+    return missRunning(db, jobId);
+  }
 
+  await insertRun(db, job, timestamp, "failed", error);
   return {
     ok: true,
     outcome: {
@@ -275,43 +400,61 @@ export async function markFailedByDeadline(
   db: DB,
   jobId: string
 ): Promise<MarkFailedByDeadlineResult> {
-  const [job] = await db
-    .select()
-    .from(schema.jobs)
-    .where(eq(schema.jobs.id, jobId));
-
-  if (!job) {
-    return { ok: false, reason: "not-found" };
-  }
-  if (job.status !== "running") {
-    return { ok: false, reason: "not-running" };
-  }
-
   const timestamp = now();
-  await db
+
+  const queued = await db
     .update(schema.jobs)
     .set({
       status: "failed",
-      stage: null,
-      stage_updated_at: null,
-      deadline_at: null,
+      ...terminalJobUpdate,
       updated_at: timestamp,
     })
-    .where(eq(schema.jobs.id, jobId));
+    .where(
+      and(
+        eq(schema.jobs.id, jobId),
+        eq(schema.jobs.status, "queued"),
+        lte(schema.jobs.deadline_at, timestamp)
+      )
+    )
+    .returning({
+      id: schema.jobs.id,
+      repo_id: schema.jobs.repo_id,
+      created_at: schema.jobs.created_at,
+    });
 
-  const runId = crypto.randomUUID();
-  await db.insert(schema.runs).values({
-    id: runId,
-    repo_id: job.repo_id,
-    job_id: jobId,
-    status: "failed",
-    started_at: job.created_at,
-    finished_at: timestamp,
-    error: "Job exceeded deadline without callback",
-    created_at: timestamp,
-  });
+  const [queuedJob] = queued;
+  if (queuedJob) {
+    await insertRun(db, queuedJob, timestamp, "failed", STUCK_QUEUE_ERROR);
+    return { ok: true };
+  }
 
-  return { ok: true };
+  const running = await db
+    .update(schema.jobs)
+    .set({
+      status: "failed",
+      ...terminalJobUpdate,
+      updated_at: timestamp,
+    })
+    .where(
+      and(
+        eq(schema.jobs.id, jobId),
+        eq(schema.jobs.status, "running"),
+        lte(schema.jobs.deadline_at, timestamp)
+      )
+    )
+    .returning({
+      id: schema.jobs.id,
+      repo_id: schema.jobs.repo_id,
+      created_at: schema.jobs.created_at,
+    });
+
+  const [runningJob] = running;
+  if (runningJob) {
+    await insertRun(db, runningJob, timestamp, "failed", DEADLINE_ERROR);
+    return { ok: true };
+  }
+
+  return missRunning(db, jobId);
 }
 
 export type CancelResult =
@@ -337,28 +480,35 @@ export async function cancel(db: DB, jobId: string): Promise<CancelResult> {
   }
 
   const timestamp = now();
-  await db
+  const updated = await db
     .update(schema.jobs)
     .set({
       status: "failed",
-      stage: null,
-      stage_updated_at: null,
-      deadline_at: null,
+      ...terminalJobUpdate,
       updated_at: timestamp,
     })
-    .where(eq(schema.jobs.id, jobId));
+    .where(
+      and(
+        eq(schema.jobs.id, jobId),
+        or(eq(schema.jobs.status, "queued"), eq(schema.jobs.status, "running"))
+      )
+    )
+    .returning({ id: schema.jobs.id });
 
-  const runId = crypto.randomUUID();
-  await db.insert(schema.runs).values({
-    id: runId,
-    repo_id: job.repo_id,
-    job_id: jobId,
-    status: "failed",
-    started_at: job.created_at,
-    finished_at: timestamp,
-    error: "Manually cancelled",
-    created_at: timestamp,
-  });
+  if (updated.length === 0) {
+    const [current] = await db
+      .select({ status: schema.jobs.status })
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, jobId));
+    if (!current) {
+      return { ok: false, reason: "not-found" };
+    }
+    if (current.status === "completed") {
+      return { ok: false, reason: "already-completed" };
+    }
+    return { ok: false, reason: "already-failed" };
+  }
 
+  await insertRun(db, job, timestamp, "failed", "Manually cancelled");
   return { ok: true };
 }

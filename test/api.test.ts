@@ -290,6 +290,35 @@ describe("Gitcask API", () => {
         .first();
       expect(check).toBeNull();
     });
+
+    it("rejects deletion while a job is running", async () => {
+      const repoId = crypto.randomUUID();
+      const jobId = crypto.randomUUID();
+      const ts = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO repos (id, owner, name, interval_minutes, enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(repoId, "test-owner", "busy-repo", 60, 1, ts, ts, ts)
+        .run();
+      await env.DB.prepare(
+        "INSERT INTO jobs (id, repo_id, trigger_source, idempotency_key, status, attempt, deadline_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(jobId, repoId, "manual", "busy-key", "running", 1, ts, ts, ts)
+        .run();
+
+      const req = makeRequest(`/repos/${repoId}`, { method: "DELETE" });
+      const ctx = createExecutionContext();
+      const res = await worker.fetch(req, env, ctx);
+      await waitOnExecutionContext(ctx);
+
+      expect(res.status).toBe(409);
+      const stillThere = await env.DB.prepare(
+        "SELECT id FROM repos WHERE id = ?"
+      )
+        .bind(repoId)
+        .first();
+      expect(stillThere).not.toBeNull();
+    });
   });
 
   describe("POST /repos/:id/trigger", () => {
@@ -336,6 +365,42 @@ describe("Gitcask API", () => {
         trigger_source: "manual",
         attempt: 1,
       });
+    });
+
+    it("accepts one of two overlapping manual triggers", async () => {
+      const repoId = crypto.randomUUID();
+      const ts = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO repos (id, owner, name, interval_minutes, enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(repoId, "test-owner", "trigger-race", 60, 1, ts, ts, ts)
+        .run();
+
+      const firstCtx = createExecutionContext();
+      const secondCtx = createExecutionContext();
+      const [first, second] = await Promise.all([
+        worker.fetch(
+          makeRequest(`/repos/${repoId}/trigger`, { method: "POST" }),
+          env,
+          firstCtx
+        ),
+        worker.fetch(
+          makeRequest(`/repos/${repoId}/trigger`, { method: "POST" }),
+          env,
+          secondCtx
+        ),
+      ]);
+      await waitOnExecutionContext(firstCtx);
+      await waitOnExecutionContext(secondCtx);
+
+      const statuses = [first.status, second.status].sort();
+      expect(statuses).toEqual([202, 409]);
+      const jobs = await env.DB.prepare(
+        "SELECT COUNT(*) as count FROM jobs WHERE repo_id = ?"
+      )
+        .bind(repoId)
+        .first<{ count: number }>();
+      expect(jobs?.count).toBe(1);
     });
   });
 

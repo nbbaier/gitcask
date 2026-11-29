@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 // biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
@@ -38,30 +38,28 @@ app.post("/:id/progress", async (c) => {
   }
 
   const db = drizzle(c.env.DB);
+  const timestamp = new Date().toISOString();
+  const updated = await db
+    .update(schema.jobs)
+    .set({ stage, stage_updated_at: timestamp, updated_at: timestamp })
+    .where(and(eq(schema.jobs.id, jobId), eq(schema.jobs.status, "running")))
+    .returning({ id: schema.jobs.id });
 
-  const [job] = await db
-    .select()
-    .from(schema.jobs)
-    .where(eq(schema.jobs.id, jobId));
-
-  if (!job) {
-    console.log("[progress] rejected — job not found", { job_id: jobId });
-    return c.json({ error: "Job not found" }, 404);
-  }
-
-  if (job.status !== "running") {
+  if (updated.length === 0) {
+    const [job] = await db
+      .select({ status: schema.jobs.status })
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, jobId));
+    if (!job) {
+      console.log("[progress] rejected — job not found", { job_id: jobId });
+      return c.json({ error: "Job not found" }, 404);
+    }
     console.log("[progress] rejected — job not running", {
       job_id: jobId,
       status: job.status,
     });
     return c.json({ error: "Job is not in running state" }, 409);
   }
-
-  const timestamp = new Date().toISOString();
-  await db
-    .update(schema.jobs)
-    .set({ stage, stage_updated_at: timestamp, updated_at: timestamp })
-    .where(eq(schema.jobs.id, jobId));
 
   console.log("[progress] stage updated", { job_id: jobId, stage });
   return c.json({ status: "updated", stage });

@@ -19,7 +19,7 @@ The routine steps (secrets, migrations, deploy) are in the README's "Production 
 
 ## Migration `0004_jobs_active_repo_idx`
 
-Deploy the Worker that handles an active-job conflict before applying this migration. The new `enqueueJob` inserts normally while the index is absent, and the manual trigger still rejects a second active job in application code. The previous Worker does not. With the index in place, a second insert throws `UNIQUE constraint failed`: a manual trigger returns 500, and `handleScheduledEvent` throws inside the due-repo loop, so later repos in that tick are not scheduled.
+Deploy the Worker that handles an active-job conflict before applying this migration. The new `enqueueJob` inserts normally while the index is absent, and the manual trigger still rejects a second active job in application code. The previous Worker already has that pre-check but does not handle the `UNIQUE constraint failed` error. With the index in place, a second insert throws `UNIQUE constraint failed`: a manual trigger returns 500, and `handleScheduledEvent` throws inside the due-repo loop, so later repos in that tick are not scheduled.
 
 Before creating the index, cancel or finish any repo that already has two `queued` or `running` jobs. `CREATE UNIQUE INDEX` fails if those rows exist.
 

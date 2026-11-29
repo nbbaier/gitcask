@@ -540,6 +540,53 @@ describe("Gitcask API", () => {
       expect(job?.attempt).toBe(2);
     });
 
+    it("accepts a complete callback that omits attempt", async () => {
+      const repoId = crypto.randomUUID();
+      const jobId = crypto.randomUUID();
+      const ts = new Date().toISOString();
+
+      await env.DB.prepare(
+        "INSERT INTO repos (id, owner, name, interval_minutes, enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(repoId, "test-owner", "test-repo", 60, 1, ts, ts, ts)
+        .run();
+
+      await env.DB.prepare(
+        "INSERT INTO jobs (id, repo_id, trigger_source, idempotency_key, status, attempt, deadline_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+        .bind(jobId, repoId, "manual", "test-key", "running", 2, ts, ts, ts)
+        .run();
+
+      const req = makeRequest(`/internal/jobs/${jobId}/complete`, {
+        method: "POST",
+        body: JSON.stringify({
+          job_id: jobId,
+          success: true,
+          sha256: "abc123",
+          size_bytes: 1024,
+          object_key: "repos/test-owner/test-repo/snapshots/old.tar.gz",
+        }),
+      });
+
+      const ctx = createExecutionContext();
+      const res = await worker.fetch(req, env, ctx);
+      await waitOnExecutionContext(ctx);
+
+      expect(res.status).toBe(200);
+      const job = await env.DB.prepare("SELECT status FROM jobs WHERE id = ?")
+        .bind(jobId)
+        .first<{ status: string }>();
+      expect(job?.status).toBe("completed");
+      const artifact = await env.DB.prepare(
+        "SELECT object_key FROM artifacts WHERE repo_id = ?"
+      )
+        .bind(repoId)
+        .first<{ object_key: string }>();
+      expect(artifact?.object_key).toBe(
+        "repos/test-owner/test-repo/snapshots/old.tar.gz"
+      );
+    });
+
     it("rejects a failure callback for an earlier attempt", async () => {
       const repoId = crypto.randomUUID();
       const jobId = crypto.randomUUID();

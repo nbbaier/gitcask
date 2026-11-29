@@ -139,7 +139,7 @@ Local phases in `processBackup`: clone, archive, hash, upload, fetch metadata, u
 
 Invariant intended: a finished upload eventually becomes a `completed` job with an artifact, or a `failed` job if the backup itself failed.
 
-A complete callback names the attempt the container was given. `recordFailure` and `markCompleted` apply only while that attempt is still `running`, so a retried failure that arrives after the next attempt has started does not fail the new attempt.
+A complete callback from the current container names the attempt it was given. `recordFailure` and `markCompleted` apply only while that attempt is still `running`, so a retried failure that arrives after the next attempt has started does not fail the new attempt. A callback that omits `attempt`, which the previous container image does, uses the attempt stored on the running job.
 
 What still does not hold: if every callback attempt fails, the job stays `running` until the deadline sweep marks it failed. The tarball can already be in R2 with no artifact row. A success body that arrives after that sweep is rejected, because the job is no longer `running`. Tests cover the retry helper (`test/container-callback.test.ts`), not a live container.
 

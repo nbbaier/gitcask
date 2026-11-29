@@ -47,7 +47,7 @@ export interface ContainerRequest {
 }
 
 export interface ContainerCallbackPayload {
-  attempt: number;
+  attempt?: number;
   error?: string;
   job_id: string;
   metadata_key?: string;

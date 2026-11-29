@@ -152,24 +152,64 @@ async function reportPermanentFailure(
   });
 }
 
+function suppliedAttempt(value: unknown): number | undefined | "invalid" {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1) {
+    return value;
+  }
+  return "invalid";
+}
+
+async function attemptForCallback(
+  db: DB,
+  jobId: string,
+  supplied: number | undefined
+): Promise<
+  | { ok: true; attempt: number }
+  | { ok: false; status: 404 | 409; error: string }
+> {
+  if (supplied !== undefined) {
+    return { ok: true, attempt: supplied };
+  }
+
+  const [job] = await db
+    .select({ attempt: schema.jobs.attempt, status: schema.jobs.status })
+    .from(schema.jobs)
+    .where(eq(schema.jobs.id, jobId));
+  if (!job) {
+    return { ok: false, status: 404, error: "Job not found" };
+  }
+  if (job.status !== "running") {
+    return { ok: false, status: 409, error: "not-running" };
+  }
+  return { ok: true, attempt: job.attempt };
+}
+
 // POST /internal/jobs/:id/complete - Container callback
 app.post("/:id/complete", async (c) => {
   const jobId = c.req.param("id");
   const payload = await c.req.json<ContainerCallbackPayload>();
-  const attempt = payload.attempt;
+  const supplied = suppliedAttempt(payload.attempt);
 
   console.log("[callback] received", {
     job_id: jobId,
-    attempt,
+    attempt: payload.attempt,
     success: payload.success,
     error: payload.error,
   });
 
-  if (!(Number.isInteger(attempt) && attempt >= 1)) {
+  if (supplied === "invalid") {
     return c.json({ error: "Invalid attempt" }, 400);
   }
 
   const db = drizzle(c.env.DB);
+  const resolved = await attemptForCallback(db, jobId, supplied);
+  if (!resolved.ok) {
+    return c.json({ error: resolved.error }, resolved.status);
+  }
+  const { attempt } = resolved;
 
   if (payload.success) {
     const result = await markCompleted(db, jobId, attempt);

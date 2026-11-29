@@ -17,6 +17,18 @@ The routine steps (secrets, migrations, deploy) are in the README's "Production 
 - `.dev.vars` holds the Worker secrets: `ADMIN_TOKEN` (same value as production), `GITHUB_PAT`, and `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`.
 - `.env` holds the CLI config: `GITCASK_URL`, `GITCASK_TOKEN`. Bun loads it automatically.
 
+## Migration `0004_jobs_active_repo_idx`
+
+Deploy the Worker that handles an active-job conflict before applying this migration. The new `enqueueJob` inserts normally while the index is absent, and the manual trigger still rejects a second active job in application code. The previous Worker does not. With the index in place, a second insert throws `UNIQUE constraint failed`: a manual trigger returns 500, and `handleScheduledEvent` throws inside the due-repo loop, so later repos in that tick are not scheduled.
+
+Before creating the index, cancel or finish any repo that already has two `queued` or `running` jobs. `CREATE UNIQUE INDEX` fails if those rows exist.
+
+A rollback of the Worker does not drop the index. Drop `jobs_active_repo_idx` by hand before deploying the old code:
+
+```sql
+DROP INDEX IF EXISTS jobs_active_repo_idx;
+```
+
 ## Production checks
 
 - Health: `curl -s https://gitcask.com/health`. Only D1 decides `ok` vs `degraded`. `container: "unreachable"` right after a deploy is a cold start, not an outage.

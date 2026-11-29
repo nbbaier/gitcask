@@ -186,6 +186,8 @@ Update this to match your production hostname if deploying to a different accoun
 bunx wrangler d1 migrations apply gitcask-db --remote
 ```
 
+`0004_jobs_active_repo_idx` is the exception: deploy the Worker first, then apply that migration. Details are in `docs/ops.md`.
+
 ### 5. Deploy the Worker
 
 ```bash

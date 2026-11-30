@@ -115,7 +115,7 @@ Application replay: a second raw `INSERT` of an active job throws `UNIQUE constr
 
 The sweep runs before enqueue (`src/services/scheduler.ts:67`), so a due repo whose only active job is already past its deadline is failed and then replaced on that tick.
 
-Invariant: a `queued` job past `deadline_at` does not stay `queued`, and a failed `queue.send` on first enqueue does not leave a row behind.
+Invariant: a `queued` job past `deadline_at` does not stay `queued`, and a failed `queue.send` on first enqueue does not leave a `queued` row behind. A job another writer already changed stays as that writer left it.
 
 Application tests: `test/job-lifecycle.test.ts` (send throws on enqueue; send throws on retry) and `test/scheduler.test.ts` (stuck queued job fails, fresh queued job stays, past-deadline job is replaced when the repo is due).
 

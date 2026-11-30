@@ -1,4 +1,11 @@
-import { integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  integer,
+  sqliteTable,
+  text,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const repos = sqliteTable(
   "repos",
@@ -18,34 +25,42 @@ export const repos = sqliteTable(
   (t) => ({ uniqOwnerName: unique().on(t.owner, t.name) })
 );
 
-export const jobs = sqliteTable("jobs", {
-  id: text("id").primaryKey(),
-  repo_id: text("repo_id")
-    .notNull()
-    .references(() => repos.id),
-  trigger_source: text("trigger_source", {
-    enum: ["schedule", "manual"],
-  }).notNull(),
-  idempotency_key: text("idempotency_key").notNull(),
-  status: text("status", {
-    enum: ["queued", "running", "completed", "failed"],
-  }).notNull(),
-  stage: text("stage", {
-    enum: [
-      "cloning",
-      "archiving",
-      "hashing",
-      "uploading",
-      "fetching_metadata",
-      "uploading_metadata",
-    ],
-  }),
-  stage_updated_at: text("stage_updated_at"),
-  attempt: integer("attempt").notNull().default(1),
-  deadline_at: text("deadline_at"),
-  created_at: text("created_at").notNull(),
-  updated_at: text("updated_at").notNull(),
-});
+export const jobs = sqliteTable(
+  "jobs",
+  {
+    id: text("id").primaryKey(),
+    repo_id: text("repo_id")
+      .notNull()
+      .references(() => repos.id),
+    trigger_source: text("trigger_source", {
+      enum: ["schedule", "manual"],
+    }).notNull(),
+    idempotency_key: text("idempotency_key").notNull(),
+    status: text("status", {
+      enum: ["queued", "running", "completed", "failed"],
+    }).notNull(),
+    stage: text("stage", {
+      enum: [
+        "cloning",
+        "archiving",
+        "hashing",
+        "uploading",
+        "fetching_metadata",
+        "uploading_metadata",
+      ],
+    }),
+    stage_updated_at: text("stage_updated_at"),
+    attempt: integer("attempt").notNull().default(1),
+    deadline_at: text("deadline_at"),
+    created_at: text("created_at").notNull(),
+    updated_at: text("updated_at").notNull(),
+  },
+  (t) => ({
+    activeRepoJob: uniqueIndex("jobs_active_repo_idx")
+      .on(t.repo_id)
+      .where(sql`status IN ('queued', 'running')`),
+  })
+);
 
 export const runs = sqliteTable("runs", {
   id: text("id").primaryKey(),

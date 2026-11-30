@@ -3,8 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { postWorkerJson } from "./callback.ts";
 
 interface BackupRequest {
+  attempt: number;
   callback_token: string;
   callback_url: string;
   job_id: string;
@@ -132,6 +134,7 @@ console.log(`Container service listening on port ${server.port}`);
 
 async function processBackup(payload: BackupRequest): Promise<void> {
   const {
+    attempt,
     job_id,
     owner,
     repo,
@@ -276,6 +279,7 @@ async function processBackup(payload: BackupRequest): Promise<void> {
 
     // 7. Callback to worker with success
     await sendCallback(callback_url, callback_token, {
+      attempt,
       job_id,
       success: true,
       sha256,
@@ -288,6 +292,7 @@ async function processBackup(payload: BackupRequest): Promise<void> {
     console.error(`Backup failed for ${owner}/${repo}:`, err);
     // Callback with failure
     await sendCallback(callback_url, callback_token, {
+      attempt,
       job_id,
       success: false,
       error: err instanceof Error ? err.message : String(err),
@@ -306,29 +311,13 @@ async function reportProgress(
   token: string,
   stage: string
 ): Promise<void> {
-  try {
-    console.log(`[container] reporting stage: ${stage}`);
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ stage }),
+  console.log(`[container] reporting stage: ${stage}`);
+  const result = await postWorkerJson(url, token, { stage });
+  if (!result.delivered) {
+    console.error("[container] progress report failed", {
+      stage,
+      error: result.error,
     });
-    if (!res.ok) {
-      console.error("[container] progress report rejected", {
-        stage,
-        status: res.status,
-        body: await res.text(),
-      });
-    }
-  } catch (err) {
-    // Progress reporting is best-effort; don't fail the backup
-    console.error(
-      `[container] progress report failed for stage "${stage}":`,
-      err
-    );
   }
 }
 
@@ -337,19 +326,8 @@ async function sendCallback(
   token: string,
   payload: Record<string, unknown>
 ): Promise<void> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      console.error(`Callback failed: ${res.status} ${await res.text()}`);
-    }
-  } catch (err) {
-    console.error("Callback request failed:", err);
+  const result = await postWorkerJson(url, token, payload);
+  if (!result.delivered) {
+    console.error("Callback request failed:", result.error);
   }
 }

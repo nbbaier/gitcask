@@ -226,6 +226,20 @@ app.delete("/:id", async (c) => {
     return c.json({ error: "Repo not found" }, 404);
   }
 
+  const [activeJob] = await db
+    .select({ id: schema.jobs.id })
+    .from(schema.jobs)
+    .where(
+      and(
+        eq(schema.jobs.repo_id, id),
+        or(eq(schema.jobs.status, "queued"), eq(schema.jobs.status, "running"))
+      )
+    );
+
+  if (activeJob) {
+    return c.json({ error: "A job is queued or running" }, 409);
+  }
+
   // Delete related records first (artifacts, runs, jobs), then the repo
   const jobRows = await db
     .select({ id: schema.jobs.id })
@@ -320,14 +334,26 @@ app.post("/:id/trigger", async (c) => {
   }
 
   // Create job and route it through the queue so retries behave like scheduled work.
-  const jobId = await enqueueJob(db, c.env.JOB_QUEUE, id, "manual");
+  const enqueued = await enqueueJob(db, c.env.JOB_QUEUE, id, "manual");
+  if (!enqueued.ok) {
+    switch (enqueued.reason) {
+      case "active-job":
+        return c.json({ error: "A job is already queued or running" }, 409);
+      case "queue-failed":
+        return c.json({ error: "Failed to enqueue job" }, 503);
+      default: {
+        const unexpected: never = enqueued.reason;
+        throw new Error(`Unexpected enqueue failure: ${String(unexpected)}`);
+      }
+    }
+  }
 
   console.log("[trigger] enqueued manual job", {
-    job_id: jobId,
+    job_id: enqueued.jobId,
     repo: `${repo.owner}/${repo.name}`,
   });
 
-  return c.json({ job_id: jobId, status: "queued" }, 202);
+  return c.json({ job_id: enqueued.jobId, status: "queued" }, 202);
 });
 
 // GET /repos/:id/runs - List runs for a repo

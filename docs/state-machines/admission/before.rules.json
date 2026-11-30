@@ -1,0 +1,46 @@
+{
+  "context": {
+    "active": { "min": 0, "max": 2 },
+    "aArmed": "bool",
+    "bArmed": "bool"
+  },
+  "guards": {
+    "aCanCheck": "active == 0 && aArmed == false",
+    "aCanInsert": "aArmed == true",
+    "bCanCheck": "active == 0 && bArmed == false",
+    "bCanInsert": "bArmed == true",
+    "canSchedule": "true",
+    "hasActive": "active > 0"
+  },
+  "actions": {
+    "aArm": { "aArmed": "true" },
+    "aInsert": { "active": "active + 1", "aArmed": "false" },
+    "bArm": { "bArmed": "true" },
+    "bInsert": { "active": "active + 1", "bArmed": "false" },
+    "schedule": { "active": "active < 2 ? active + 1 : active" },
+    "finish": { "active": "active - 1" }
+  },
+  "citations": {
+    "aCanCheck": "src/routes/repos.ts:302-314",
+    "aCanInsert": "src/services/job-lifecycle.ts:96-114",
+    "bCanCheck": "src/routes/repos.ts:302-314",
+    "bCanInsert": "src/services/job-lifecycle.ts:96-114",
+    "canSchedule": "src/services/scheduler.ts:102",
+    "hasActive": "src/services/job-lifecycle.ts:147-176",
+    "aInsert": "src/db/schema.ts:59-61",
+    "bInsert": "src/db/schema.ts:59-61",
+    "schedule": "src/services/scheduler.ts:102-116"
+  },
+  "fairness": "none",
+  "assumptions": [
+    "Pre-fix estimate: manual trigger reads active jobs, then inserts. The scheduler inserts without that read. Neither write rechecks."
+  ],
+  "rules": [
+    {
+      "id": "OneActive",
+      "kind": "never",
+      "description": "A repo has at most one queued or running job.",
+      "when": "active > 1"
+    }
+  ]
+}

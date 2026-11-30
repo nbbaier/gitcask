@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 // biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
@@ -38,30 +38,28 @@ app.post("/:id/progress", async (c) => {
   }
 
   const db = drizzle(c.env.DB);
+  const timestamp = new Date().toISOString();
+  const updated = await db
+    .update(schema.jobs)
+    .set({ stage, stage_updated_at: timestamp, updated_at: timestamp })
+    .where(and(eq(schema.jobs.id, jobId), eq(schema.jobs.status, "running")))
+    .returning({ id: schema.jobs.id });
 
-  const [job] = await db
-    .select()
-    .from(schema.jobs)
-    .where(eq(schema.jobs.id, jobId));
-
-  if (!job) {
-    console.log("[progress] rejected — job not found", { job_id: jobId });
-    return c.json({ error: "Job not found" }, 404);
-  }
-
-  if (job.status !== "running") {
+  if (updated.length === 0) {
+    const [job] = await db
+      .select({ status: schema.jobs.status })
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, jobId));
+    if (!job) {
+      console.log("[progress] rejected — job not found", { job_id: jobId });
+      return c.json({ error: "Job not found" }, 404);
+    }
     console.log("[progress] rejected — job not running", {
       job_id: jobId,
       status: job.status,
     });
     return c.json({ error: "Job is not in running state" }, 409);
   }
-
-  const timestamp = new Date().toISOString();
-  await db
-    .update(schema.jobs)
-    .set({ stage, stage_updated_at: timestamp, updated_at: timestamp })
-    .where(eq(schema.jobs.id, jobId));
 
   console.log("[progress] stage updated", { job_id: jobId, stage });
   return c.json({ status: "updated", stage });
@@ -154,21 +152,67 @@ async function reportPermanentFailure(
   });
 }
 
+function suppliedAttempt(value: unknown): number | undefined | "invalid" {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1) {
+    return value;
+  }
+  return "invalid";
+}
+
+async function attemptForCallback(
+  db: DB,
+  jobId: string,
+  supplied: number | undefined
+): Promise<
+  | { ok: true; attempt: number }
+  | { ok: false; status: 404 | 409; error: string }
+> {
+  if (supplied !== undefined) {
+    return { ok: true, attempt: supplied };
+  }
+
+  const [job] = await db
+    .select({ attempt: schema.jobs.attempt, status: schema.jobs.status })
+    .from(schema.jobs)
+    .where(eq(schema.jobs.id, jobId));
+  if (!job) {
+    return { ok: false, status: 404, error: "Job not found" };
+  }
+  if (job.status !== "running") {
+    return { ok: false, status: 409, error: "not-running" };
+  }
+  return { ok: true, attempt: job.attempt };
+}
+
 // POST /internal/jobs/:id/complete - Container callback
 app.post("/:id/complete", async (c) => {
   const jobId = c.req.param("id");
   const payload = await c.req.json<ContainerCallbackPayload>();
+  const supplied = suppliedAttempt(payload.attempt);
 
   console.log("[callback] received", {
     job_id: jobId,
+    attempt: payload.attempt,
     success: payload.success,
     error: payload.error,
   });
 
+  if (supplied === "invalid") {
+    return c.json({ error: "Invalid attempt" }, 400);
+  }
+
   const db = drizzle(c.env.DB);
+  const resolved = await attemptForCallback(db, jobId, supplied);
+  if (!resolved.ok) {
+    return c.json({ error: resolved.error }, resolved.status);
+  }
+  const { attempt } = resolved;
 
   if (payload.success) {
-    const result = await markCompleted(db, jobId);
+    const result = await markCompleted(db, jobId, attempt);
     if (!result.ok) {
       console.log("[callback] rejected", {
         job_id: jobId,
@@ -191,7 +235,13 @@ app.post("/:id/complete", async (c) => {
 
   // Failure path
   const error = payload.error ?? "Unknown error";
-  const failure = await recordFailure(db, c.env.JOB_QUEUE, jobId, error);
+  const failure = await recordFailure(
+    db,
+    c.env.JOB_QUEUE,
+    jobId,
+    error,
+    attempt
+  );
   if (!failure.ok) {
     console.log("[callback] rejected", {
       job_id: jobId,

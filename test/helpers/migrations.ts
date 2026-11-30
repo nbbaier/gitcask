@@ -48,8 +48,9 @@ export async function applyMigrations(db: D1Database): Promise<void> {
       size_bytes integer NOT NULL,
       created_at text NOT NULL,
       FOREIGN KEY (run_id) REFERENCES runs(id),
-      FOREIGN KEY (repo_id) REFERENCES repos(id)
-    );
+    FOREIGN KEY (repo_id) REFERENCES repos(id)
+  );
+    CREATE UNIQUE INDEX IF NOT EXISTS jobs_active_repo_idx ON jobs (repo_id) WHERE status IN ('queued', 'running');
   `;
 
   for (const stmt of migration.split(";").filter((s) => s.trim())) {

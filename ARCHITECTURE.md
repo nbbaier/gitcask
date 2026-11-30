@@ -16,7 +16,7 @@ A job moves `queued → running → completed | failed` (cancel also ends in `fa
 
    It reports each stage to `/internal/jobs/:id/progress`. Keep the tar.gz shape; dropping it was considered and rejected.
 4. **Complete.** The container calls `/internal/jobs/:id/complete` (`src/routes/callback.ts`). On success the callback route writes the run and artifact rows, then writes `repos/{owner}/{name}/latest.json` **through the `BUCKET` binding**.
-5. **Sweep.** Every cron tick, the scheduler fails `running` jobs that are past `deadline_at` (15 min), and `src/services/retention.ts` prunes artifacts and old run rows.
+5. **Sweep.** Every cron tick, before enqueueing, the scheduler fails `queued` or `running` jobs that are past `deadline_at` (15 min). `src/services/retention.ts` prunes artifacts and old run rows.
 
 ## Where things live
 

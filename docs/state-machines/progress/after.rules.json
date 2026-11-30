@@ -1,0 +1,45 @@
+{
+  "context": {
+    "status": ["running", "completed"],
+    "runs": { "min": 0, "max": 2 },
+    "progressArmed": "bool",
+    "completeArmed": "bool",
+    "stageStuck": "bool"
+  },
+  "guards": {
+    "canArmProgress": "status == 'running' && progressArmed == false",
+    "progressArmed": "progressArmed == true",
+    "canArmComplete": "status == 'running' && completeArmed == false",
+    "completeArmed": "completeArmed == true"
+  },
+  "actions": {
+    "armProgress": { "progressArmed": "true" },
+    "commitProgress": { "progressArmed": "false" },
+    "armComplete": { "completeArmed": "true" },
+    "commitComplete": {
+      "runs": "status == 'running' ? runs + 1 : runs",
+      "status": "status == 'running' ? 'completed' : status",
+      "completeArmed": "false"
+    }
+  },
+  "citations": {
+    "canArmProgress": "src/routes/callback.ts:45",
+    "progressArmed": "src/routes/callback.ts:45",
+    "commitProgress": "src/routes/callback.ts:41-51",
+    "canArmComplete": "src/services/job-lifecycle.ts:218",
+    "completeArmed": "src/services/job-lifecycle.ts:232",
+    "commitComplete": "src/services/job-lifecycle.ts:223-238"
+  },
+  "fairness": "none",
+  "assumptions": [
+    "Current code: the progress UPDATE matches only while status is running, so it cannot set stage after completion."
+  ],
+  "rules": [
+    {
+      "id": "NoStageOnCompleted",
+      "kind": "never",
+      "description": "A completed job has no stage.",
+      "when": "stageStuck"
+    }
+  ]
+}

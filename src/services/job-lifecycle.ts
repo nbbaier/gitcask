@@ -116,7 +116,15 @@ export async function enqueueJob(
   try {
     await queue.send(message);
   } catch (error) {
-    await db.delete(schema.jobs).where(eq(schema.jobs.id, jobId));
+    await db
+      .delete(schema.jobs)
+      .where(
+        and(
+          eq(schema.jobs.id, jobId),
+          eq(schema.jobs.status, "queued"),
+          eq(schema.jobs.attempt, 1)
+        )
+      );
     console.error("[lifecycle] queue send failed", {
       job_id: jobId,
       error: errorText(error),

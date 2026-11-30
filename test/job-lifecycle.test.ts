@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index.ts";
 import {
+  cancel,
   enqueueJob,
   markCompleted,
   markFailedByDeadline,
@@ -127,6 +128,44 @@ describe("job lifecycle", () => {
       .bind(repoId)
       .first<{ count: number }>();
     expect(count?.count).toBe(0);
+  });
+
+  it("leaves a cancelled job in place when the first queue send fails", async () => {
+    const repoId = await seedRepo();
+    const db = drizzle(env.DB);
+    const result = await enqueueJob(
+      db,
+      {
+        send: async () => {
+          const row = await env.DB.prepare(
+            "SELECT id FROM jobs WHERE repo_id = ?"
+          )
+            .bind(repoId)
+            .first<{ id: string }>();
+          if (!row) {
+            throw new Error("job row missing");
+          }
+          await cancel(db, row.id);
+          throw new Error("queue down");
+        },
+      } as never,
+      repoId,
+      "manual"
+    );
+
+    expect(result).toEqual({ ok: false, reason: "queue-failed" });
+    const job = await env.DB.prepare(
+      "SELECT status FROM jobs WHERE repo_id = ?"
+    )
+      .bind(repoId)
+      .first<{ status: string }>();
+    expect(job?.status).toBe("failed");
+    const runs = await env.DB.prepare(
+      "SELECT COUNT(*) as count FROM runs WHERE repo_id = ?"
+    )
+      .bind(repoId)
+      .first<{ count: number }>();
+    expect(runs?.count).toBe(1);
   });
 
   it("fails the job when a retry cannot be enqueued", async () => {

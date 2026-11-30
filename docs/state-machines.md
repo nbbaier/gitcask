@@ -108,7 +108,7 @@ Application replay: a second raw `INSERT` of an active job throws `UNIQUE constr
 
 | State | Event | Guard | Next | Effects |
 | --- | --- | --- | --- | --- |
-| Inserted, message not sent | `queue.send` throws | The new row is still that id | Row deleted | Caller gets `queue-failed` (`503` on manual trigger; scheduler does not advance `next_run_at`) |
+| Inserted, message not sent | `queue.send` throws | The row is still `queued` on attempt 1 | Row deleted | A job another writer already changed is left in place. Caller gets `queue-failed` (`503` on manual trigger; scheduler does not advance `next_run_at`) |
 | `queued`, message never arrives | Cron, `deadline_at` due | Status still `queued` and deadline still due | `failed` | Run: "Job stuck in queue past deadline (queue message lost or send failed)" |
 | `running`, no callback | Cron, `deadline_at` due | Status still `running` and deadline still due | `failed` | Run: "Job exceeded deadline without callback" |
 | `queued`, deadline in the future | Cron | Deadline predicate misses | Stays `queued` | No run |

@@ -65,7 +65,7 @@ interface HealthResponse {
   status: string;
 }
 
-const TRAILING_SLASH = /\/$/;
+const TRAILING_SLASH = /\/$/u;
 
 async function request<T>(
   base: string,
@@ -86,8 +86,7 @@ async function request<T>(
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const message =
-      (body as Record<string, string>).error ??
-      `${res.status} ${res.statusText}`;
+      (body as { error?: string }).error ?? `${res.status} ${res.statusText}`;
     throw new Error(message);
   }
 

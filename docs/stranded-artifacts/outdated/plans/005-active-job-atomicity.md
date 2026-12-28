@@ -33,7 +33,7 @@ The "one active job per repo" rule is enforced only by a check-then-act SELECT i
 
 ```ts
 // src/db/schema.ts:18
-(t) => ({ uniqOwnerName: unique().on(t.owner, t.name) })
+(t) => ({ uniqOwnerName: unique().on(t.owner, t.name) });
 ```
 
 - `src/routes/repos.ts:286-298` — the check (SELECT active job → 409) followed at lines 325–343 by an unconditional INSERT + queue send. Keep the friendly pre-check; add constraint-violation handling as the real guard.
@@ -44,7 +44,11 @@ The "one active job per repo" rule is enforced only by a check-then-act SELECT i
 // src/services/job-lifecycle.ts:44-59 (the pattern to copy)
 const updated = await db
   .update(schema.jobs)
-  .set({ status: "running", deadline_at: computeDeadline(), updated_at: timestamp })
+  .set({
+    status: "running",
+    deadline_at: computeDeadline(),
+    updated_at: timestamp,
+  })
   .where(
     and(
       eq(schema.jobs.id, jobId),
@@ -56,27 +60,28 @@ const updated = await db
   .returning({ id: schema.jobs.id });
 ```
 
-  - `markCompleted` (94–140): SELECT job → status check → UPDATE → INSERT runs row. Returns `{ok:true, runId, repoId, startedAt, finishedAt}`.
-  - `recordFailure` (158–237): SELECT job → branch on `job.attempt < MAX_ATTEMPTS` → UPDATE (requeue or fail) → maybe INSERT runs row.
-  - `markFailedByDeadline` (244–285): after plan 004, accepts `queued|running`.
-  - `cancel` (293–334): accepts `queued|running`.
+- `markCompleted` (94–140): SELECT job → status check → UPDATE → INSERT runs row. Returns `{ok:true, runId, repoId, startedAt, finishedAt}`.
+- `recordFailure` (158–237): SELECT job → branch on `job.attempt < MAX_ATTEMPTS` → UPDATE (requeue or fail) → maybe INSERT runs row.
+- `markFailedByDeadline` (244–285): after plan 004, accepts `queued|running`.
+- `cancel` (293–334): accepts `queued|running`.
 - Migrations: drizzle-kit. `bun run db:generate` creates a numbered SQL file in `drizzle/` (existing: `0000_groovy_stranger.sql` … `0003_change_detection.sql`); `bun run db:migrate:local` applies locally. **Tests do NOT use these files** — `test/helpers/migrations.ts` contains an inline schema that must be updated by hand to match.
 - Tests use `@cloudflare/vitest-pool-workers`; D1 errors for constraint violations surface as thrown `Error`s whose message contains `UNIQUE constraint failed`.
 
 ## Commands you will need
 
-| Purpose         | Command                      | Expected on success                       |
-|-----------------|------------------------------|-------------------------------------------|
-| Install         | `bun install`                | exit 0                                    |
-| Gen migration   | `bun run db:generate`        | new `drizzle/000N_*.sql` file created     |
-| Apply local     | `bun run db:migrate:local`   | exit 0                                    |
-| Typecheck       | `bun run typecheck`          | exit 0                                    |
-| Tests           | `bun run test`               | all pass                                  |
-| Lint            | `bun run check`              | exit 0                                    |
+| Purpose       | Command                    | Expected on success                   |
+| ------------- | -------------------------- | ------------------------------------- |
+| Install       | `bun install`              | exit 0                                |
+| Gen migration | `bun run db:generate`      | new `drizzle/000N_*.sql` file created |
+| Apply local   | `bun run db:migrate:local` | exit 0                                |
+| Typecheck     | `bun run typecheck`        | exit 0                                |
+| Tests         | `bun run test`             | all pass                              |
+| Lint          | `bun run check`            | exit 0                                |
 
 ## Scope
 
 **In scope** (the only files you should modify/create):
+
 - `src/db/schema.ts`
 - `drizzle/` (generated migration — generated, not hand-written)
 - `test/helpers/migrations.ts` (mirror the new index)
@@ -86,6 +91,7 @@ const updated = await db
 - `test/api.test.ts`, `test/scheduler.test.ts` (add tests)
 
 **Out of scope** (do NOT touch):
+
 - `src/routes/callback.ts`, `src/queue/consumer.ts` — they consume the lifecycle results; the result types must not change shape.
 - `drizzle/0000–0003_*.sql` — never edit applied migrations.
 - The 5-minute cooldown logic in the trigger endpoint (plan 006 touches its query).
@@ -108,7 +114,7 @@ In `src/db/schema.ts`, import `uniqueIndex` from `drizzle-orm/sqlite-core` and `
   activeRepoJob: uniqueIndex("jobs_active_repo_idx")
     .on(t.repo_id)
     .where(sql`status IN ('queued', 'running')`),
-})
+});
 ```
 
 Run `bun run db:generate`. Inspect the generated SQL — it must read:
@@ -152,6 +158,7 @@ The residual SELECT-before-UPDATE is fine: correctness now comes from the WHERE 
 ### Step 5: Add tests
 
 In `test/api.test.ts`:
+
 1. **index enforces single active job** — insert repo + job (`status='queued'`) via `env.DB.prepare`; attempt a second raw INSERT for the same repo with `status='running'`; assert it rejects with `/UNIQUE constraint failed/`. Then insert one with `status='completed'` for the same repo; assert it succeeds (the index is partial).
 2. **duplicate completion callback is idempotent** — drive a job to `running` (raw insert), POST `/internal/jobs/:id/complete` with a success payload twice; first → 200, second → 409; assert exactly one `runs` row exists.
 

@@ -33,12 +33,10 @@ R2_ENDPOINT=https://your-account-id.r2.cloudflarestorage.com
 
 Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) with the following permissions:
 
-
 | Permission   | Access    | Why                                            |
 | ------------ | --------- | ---------------------------------------------- |
 | **Contents** | Read-only | `git clone --mirror` to back up repo data      |
 | **Metadata** | Read-only | Fetch repo description, topics, language, etc. |
-
 
 You can scope the token to "All repositories" or limit it to specific repos.
 
@@ -117,7 +115,6 @@ bun run fix        # auto-fix issues
 
 ## Scripts
 
-
 | Script                     | Description                     |
 | -------------------------- | ------------------------------- |
 | `bun run dev`              | Start the Worker locally        |
@@ -129,7 +126,6 @@ bun run fix        # auto-fix issues
 | `bun run typecheck`        | Type check with tsc             |
 | `bun run check`            | Lint and format check           |
 | `bun run fix`              | Auto-fix lint/format issues     |
-
 
 ## Production Deployment
 
@@ -185,6 +181,8 @@ Update this to match your production hostname if deploying to a different accoun
 ```bash
 bunx wrangler d1 migrations apply gitcask-db --remote
 ```
+
+`0004_jobs_active_repo_idx` is the exception: deploy the Worker first, then apply that migration. Details are in `docs/ops.md`.
 
 ### 5. Deploy the Worker
 

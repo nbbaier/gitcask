@@ -1,0 +1,46 @@
+{
+  "context": {
+    "active": { "min": 0, "max": 2 },
+    "aArmed": "bool",
+    "bArmed": "bool"
+  },
+  "guards": {
+    "aCanCheck": "active == 0 && aArmed == false",
+    "aCanInsert": "aArmed == true && active == 0",
+    "bCanCheck": "active == 0 && bArmed == false",
+    "bCanInsert": "bArmed == true && active == 0",
+    "canSchedule": "active == 0",
+    "hasActive": "active > 0"
+  },
+  "actions": {
+    "aArm": { "aArmed": "true" },
+    "aInsert": { "active": "active + 1", "aArmed": "false" },
+    "bArm": { "bArmed": "true" },
+    "bInsert": { "active": "active + 1", "bArmed": "false" },
+    "schedule": { "active": "active + 1" },
+    "finish": { "active": "active - 1" }
+  },
+  "citations": {
+    "aCanCheck": "src/routes/repos.ts:302-314",
+    "aCanInsert": "src/db/schema.ts:59-61",
+    "bCanCheck": "src/routes/repos.ts:302-314",
+    "bCanInsert": "src/db/schema.ts:59-61",
+    "canSchedule": "src/services/scheduler.ts:102-116",
+    "hasActive": "src/services/job-lifecycle.ts:147-176",
+    "aInsert": "src/services/job-lifecycle.ts:96-114",
+    "bInsert": "src/services/job-lifecycle.ts:96-114",
+    "schedule": "src/services/scheduler.ts:102-116"
+  },
+  "fairness": "none",
+  "assumptions": [
+    "Current code: jobs_active_repo_idx rejects a second queued or running row. The scheduler treats that conflict as skip."
+  ],
+  "rules": [
+    {
+      "id": "OneActive",
+      "kind": "never",
+      "description": "A repo has at most one queued or running job.",
+      "when": "active > 1"
+    }
+  ]
+}

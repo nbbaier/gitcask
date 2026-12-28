@@ -1,0 +1,66 @@
+{
+  "context": {
+    "status": ["queued", "running", "completed", "failed"],
+    "runs": { "min": 0, "max": 3 },
+    "aOp": ["none", "complete"],
+    "bOp": ["none", "deadline", "cancel"],
+    "clobber": "bool"
+  },
+  "guards": {
+    "aCanArmComplete": "status == 'running' && aOp == 'none'",
+    "aArmedComplete": "aOp == 'complete'",
+    "bCanArmDeadline": "status == 'running' && bOp == 'none'",
+    "bArmedDeadline": "bOp == 'deadline'",
+    "bCanArmCancel": "(status == 'queued' || status == 'running') && bOp == 'none'",
+    "bArmedCancel": "bOp == 'cancel'"
+  },
+  "actions": {
+    "aArmComplete": { "aOp": "'complete'" },
+    "aCommitComplete": {
+      "runs": "status == 'running' ? runs + 1 : runs",
+      "status": "status == 'running' ? 'completed' : status",
+      "aOp": "'none'"
+    },
+    "bArmDeadline": { "bOp": "'deadline'" },
+    "bCommitDeadline": {
+      "runs": "status == 'running' ? runs + 1 : runs",
+      "status": "status == 'running' ? 'failed' : status",
+      "bOp": "'none'"
+    },
+    "bArmCancel": { "bOp": "'cancel'" },
+    "bCommitCancel": {
+      "runs": "(status == 'running' || status == 'queued') ? runs + 1 : runs",
+      "status": "(status == 'running' || status == 'queued') ? 'failed' : status",
+      "bOp": "'none'"
+    }
+  },
+  "citations": {
+    "aCanArmComplete": "src/services/job-lifecycle.ts:218",
+    "aArmedComplete": "src/services/job-lifecycle.ts:232",
+    "aCommitComplete": "src/services/job-lifecycle.ts:223-238",
+    "bCanArmDeadline": "src/services/job-lifecycle.ts:438-444",
+    "bArmedDeadline": "src/services/job-lifecycle.ts:438-444",
+    "bCommitDeadline": "src/services/job-lifecycle.ts:431-455",
+    "bCanArmCancel": "src/services/job-lifecycle.ts:490-496",
+    "bArmedCancel": "src/services/job-lifecycle.ts:490-496",
+    "bCommitCancel": "src/services/job-lifecycle.ts:483-496"
+  },
+  "fairness": "none",
+  "assumptions": [
+    "Current code: the UPDATE matches only while status is still the one the transition requires, so the second caller inserts no run."
+  ],
+  "rules": [
+    {
+      "id": "OneRun",
+      "kind": "never",
+      "description": "One job has one terminal run.",
+      "when": "runs > 1"
+    },
+    {
+      "id": "NoClobber",
+      "kind": "never",
+      "description": "A terminal write does not replace a status the caller did not observe.",
+      "when": "clobber"
+    }
+  ]
+}

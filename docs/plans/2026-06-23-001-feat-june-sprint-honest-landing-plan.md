@@ -139,9 +139,9 @@ The architecture this preserves is the brainstorm's: one engine-agnostic managem
 - **Approach:** Audit the inline landing template against R3. The overclaim removal already landed; this is a final sweep. Resolve the two flagged items: the `#install` hero anchor targets a card headed "Quick setup" (align anchor or heading), and the aspirational line "Built for people who think in trees, not tickets." (≈`src/index.ts:447`) — keep, cut, or sharpen against the lean/honest tone. Confirm the install block stays the real self-host command (`bun install && bunx wrangler deploy`), not a fabricated installer. Keep `rel="noopener"` on any `target="_blank"` links per repo standards.
 - **Patterns to follow:** existing inline-template structure in `src/index.ts`; route-test style in `test/api.test.ts`.
 - **Test scenarios:**
-   - Covers R3. `GET /` returns 200 and the body excludes the forbidden-claim substrings (`restore`, `encryption`, `encrypted`, `filesystem`, `queryable`, `install.gitcask.dev`) — a regression guard so a future copy edit can't silently re-introduce an overclaim.
-   - `GET /` body contains the mirror-positioning anchor copy (e.g. "Mirror your GitHub repos") so the honest framing is asserted, not just the absence of bad words.
-   - The `#install` anchor resolves to an element actually present in the rendered body (no dangling in-page link).
+  - Covers R3. `GET /` returns 200 and the body excludes the forbidden-claim substrings (`restore`, `encryption`, `encrypted`, `filesystem`, `queryable`, `install.gitcask.dev`) — a regression guard so a future copy edit can't silently re-introduce an overclaim.
+  - `GET /` body contains the mirror-positioning anchor copy (e.g. "Mirror your GitHub repos") so the honest framing is asserted, not just the absence of bad words.
+  - The `#install` anchor resolves to an element actually present in the rendered body (no dangling in-page link).
 - **Verification:** `bun run test` passes including the new landing test; a manual read of the rendered page surfaces no claim the code doesn't back.
 
 ### U5. DNS cutover for `gitcask.com` to Cloudflare
@@ -162,12 +162,12 @@ The architecture this preserves is the brainstorm's: one engine-agnostic managem
 - **Dependencies:** U4 (honest copy ready), U5 (zone active); baseline green (U1–U3) confirmed before promoting — run `bun run check` as an explicit pre-deploy gate since deploy is manual (KTD3) and CI does not block it.
 - **Files:** `wrangler.jsonc`
 - **Approach:**
-   - **Production env couples the landing to the container stack — resolve this first.** The existing `production` env in `wrangler.jsonc` carries the `BackupContainer` container (`./container/Dockerfile`, Cloudflare Containers beta), its Durable Object + migration, D1, R2, and queues. `wrangler deploy --env=production` builds and binds all of them, so a beta-container build failure can block the landing — the exact risk U8 was meant to quarantine. Before deploying: either confirm `wrangler deploy` brings the Worker live when the container can't build, or carve a **landing-only production target** (a deploy env stripped of the container/DO/D1/R2 bindings) so U6 cannot be derailed by container beta state. This decision gates U6.
-   - Add the custom-domain binding for the chosen production target in `wrangler.jsonc` (a `routes` entry with `custom_domain: true` for `gitcask.com`, alongside the existing `gitcask-production.nico-baier.workers.dev`), then deploy with `bun run deploy`.
-   - **Cap remediation.** Limit fixes here to Worker secrets and `wrangler.jsonc` config gaps that block the landing from serving. Any D1 / R2 / Container / backup-path gap is deferred to U8 or Phase 1, not resolved in U6.
-   - Update `WORKER_URL` (production var) to `https://gitcask.com` so self-referential callback URLs match the live host.
-   - **Set secrets via** `wrangler secret put` (`ADMIN_TOKEN`, `GITHUB_PAT`, and for U8 the R2 S3 credentials) — never commit them to `wrangler.jsonc` or echo them into shell history/logs.
-   - **Gate the public debug endpoints.** `/health/debug/connectivity` and `/health/debug/container-jobs` are unauthenticated and leak infrastructure state once `gitcask.com` is public (`docs/gitcask-state-review.md` lists this as a pre-public-exposure blocker; `plans/003-auth-gate-debug-endpoints.md` has the fix). Decide before going live: auth-gate them as a U6 prerequisite, or accept the exposure for a low-traffic launch — see Open Questions.
+  - **Production env couples the landing to the container stack — resolve this first.** The existing `production` env in `wrangler.jsonc` carries the `BackupContainer` container (`./container/Dockerfile`, Cloudflare Containers beta), its Durable Object + migration, D1, R2, and queues. `wrangler deploy --env=production` builds and binds all of them, so a beta-container build failure can block the landing — the exact risk U8 was meant to quarantine. Before deploying: either confirm `wrangler deploy` brings the Worker live when the container can't build, or carve a **landing-only production target** (a deploy env stripped of the container/DO/D1/R2 bindings) so U6 cannot be derailed by container beta state. This decision gates U6.
+  - Add the custom-domain binding for the chosen production target in `wrangler.jsonc` (a `routes` entry with `custom_domain: true` for `gitcask.com`, alongside the existing `gitcask-production.nico-baier.workers.dev`), then deploy with `bun run deploy`.
+  - **Cap remediation.** Limit fixes here to Worker secrets and `wrangler.jsonc` config gaps that block the landing from serving. Any D1 / R2 / Container / backup-path gap is deferred to U8 or Phase 1, not resolved in U6.
+  - Update `WORKER_URL` (production var) to `https://gitcask.com` so self-referential callback URLs match the live host.
+  - **Set secrets via** `wrangler secret put` (`ADMIN_TOKEN`, `GITHUB_PAT`, and for U8 the R2 S3 credentials) — never commit them to `wrangler.jsonc` or echo them into shell history/logs.
+  - **Gate the public debug endpoints.** `/health/debug/connectivity` and `/health/debug/container-jobs` are unauthenticated and leak infrastructure state once `gitcask.com` is public (`docs/gitcask-state-review.md` lists this as a pre-public-exposure blocker; `plans/003-auth-gate-debug-endpoints.md` has the fix). Decide before going live: auth-gate them as a U6 prerequisite, or accept the exposure for a low-traffic launch — see Open Questions.
 - **Patterns to follow:** existing `production` env block and `deploy` script in `package.json`/`wrangler.jsonc`; the `wrangler` skill for custom-domain and `secret put` syntax.
 - **Test scenarios:** Test expectation: none — deploy/config step, validated live.
 - **Verification:** `https://gitcask.com` returns the honest landing (200, mirror copy); the `workers.dev` URL still serves; `WORKER_URL` reflects the live host; no secret values appear in deploy output; the debug-endpoint decision above is resolved (gated or explicitly accepted).
@@ -201,14 +201,14 @@ The architecture this preserves is the brainstorm's: one engine-agnostic managem
 
 Target: **U1–U7 done and verified by June 30** (a 7-day runway from June 23). The work is agent-assisted, so the coding units (U1–U4) are small and parallelizable — the schedule's wall-clock is set by the DNS long pole (U5) and the two human-in-the-loop U6 decisions, not by implementation effort. Front-load U5 on day one and let agents run the baseline track and copy pass concurrently while DNS propagates.
 
-| Window | Target date | Units | Gating / notes |
-|---|---|---|---|
-| Day 1 | Jun 23 | U5 (kick off), U1, U2, U3, U7 | Start the DNS cutover first — it is the wall-clock long pole. Agents land the baseline track (U1 → U2 → U3) in one session; U7 is a quick dashboard check. |
-| Days 2–3 | Jun 24–25 | U4; resolve U6 decisions | Honest-copy pass + landing test. Settle the two U6 gating decisions (debug-endpoint auth, container decoupling) while DNS propagates. |
-| Days 4–5 | Jun 26–27 | U6 | Once the `gitcask.com` zone is Active (U5), copy is done (U4), and baseline is green (U1–U3): bind the custom domain and deploy live. Budget for first-deploy config/secret gaps. |
-| Day 6 | Jun 28 | — (verify) | Buffer + confirm R5/R6/R7 are met: `gitcask.com` serving honest copy, CI green on push, Artifacts access confirmed. |
-| Day 7 | Jun 29 | U8 (stretch) | Only if U1–U7 are done and verified; one ~4 hr session per the U8 timebox. Roll to Phase 1 if it resists. |
-| Deadline | Jun 30 | — | All committed deliverables (U1–U7) complete. |
+| Window   | Target date | Units                         | Gating / notes                                                                                                                                                                    |
+| -------- | ----------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Day 1    | Jun 23      | U5 (kick off), U1, U2, U3, U7 | Start the DNS cutover first — it is the wall-clock long pole. Agents land the baseline track (U1 → U2 → U3) in one session; U7 is a quick dashboard check.                        |
+| Days 2–3 | Jun 24–25   | U4; resolve U6 decisions      | Honest-copy pass + landing test. Settle the two U6 gating decisions (debug-endpoint auth, container decoupling) while DNS propagates.                                             |
+| Days 4–5 | Jun 26–27   | U6                            | Once the `gitcask.com` zone is Active (U5), copy is done (U4), and baseline is green (U1–U3): bind the custom domain and deploy live. Budget for first-deploy config/secret gaps. |
+| Day 6    | Jun 28      | — (verify)                    | Buffer + confirm R5/R6/R7 are met: `gitcask.com` serving honest copy, CI green on push, Artifacts access confirmed.                                                               |
+| Day 7    | Jun 29      | U8 (stretch)                  | Only if U1–U7 are done and verified; one ~4 hr session per the U8 timebox. Roll to Phase 1 if it resists.                                                                         |
+| Deadline | Jun 30      | —                             | All committed deliverables (U1–U7) complete.                                                                                                                                      |
 
 If DNS propagation runs long (the 24–48h case), U6 slips within the window but R5 is still met via the `workers.dev` fallback (see Risks), with the `gitcask.com` cutover finishing immediately after. Agent parallelism absorbs slippage on the coding units; it cannot compress DNS propagation or the U6 decisions, which is why both start early.
 

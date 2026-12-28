@@ -116,6 +116,51 @@
           "max_instances": 1
         }
       ]
+    },
+    // Test environment: same bindings as production, minus `containers`.
+    // The vitest plugin runs this env so `bun run test` needs no Docker;
+    // no test exercises BackupContainer's runtime.
+    "test": {
+      "vars": {
+        "WORKER_URL": "http://localhost:8787"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "gitcask-db",
+          "database_id": "8fb034f5-4e68-4f19-adad-b112ec374e00",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "BUCKET",
+          "bucket_name": "gitcask-backups"
+        }
+      ],
+      "queues": {
+        "producers": [
+          {
+            "queue": "gitcask-jobs",
+            "binding": "JOB_QUEUE"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "gitcask-jobs",
+            "max_batch_size": 1,
+            "max_concurrency": 4
+          }
+        ]
+      },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "CONTAINER",
+            "class_name": "BackupContainer"
+          }
+        ]
+      }
     }
   }
 }

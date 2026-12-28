@@ -29,6 +29,7 @@ export interface QueueMessage {
 }
 
 export interface ContainerRequest {
+  attempt: number;
   callback_token: string;
   callback_url: string;
   job_id: string;
@@ -46,6 +47,7 @@ export interface ContainerRequest {
 }
 
 export interface ContainerCallbackPayload {
+  attempt?: number;
   error?: string;
   job_id: string;
   metadata_key?: string;

@@ -2,20 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
     <title>gitcask - automated GitHub repository mirroring on Cloudflare</title>
     <meta
-      name="description"
       content="Gitcask mirrors your GitHub repositories to your own Cloudflare R2 storage on a schedule — infrastructure you own, on your edge."
+      name="description"
     >
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="/favicon.svg" rel="icon" type="image/svg+xml">
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
     <link
-      rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
     >
-    <link rel="stylesheet" href="index.css">
+    <link href="index.css" rel="stylesheet">
   </head>
 
   <body>
@@ -23,7 +23,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand" href="/"><span class="mark"></span>gitcask</a>
-        <nav class="nav" aria-label="Primary">
+        <nav aria-label="Primary" class="nav">
           <a href="#how-it-works">How it works</a>
           <a href="#use-cases">Use cases</a>
           <a href="/health">Health</a>
@@ -51,11 +51,11 @@
             <div class="actions reveal d4">
               <a class="button primary" href="#install"
                 >Get started
-                <span class="arr" aria-hidden="true">&rarr;</span></a
+                <span aria-hidden="true" class="arr">&rarr;</span></a
               >
               <a class="button" href="#use-cases">View use cases</a>
             </div>
-            <div class="stats reveal d5" aria-label="Built on Cloudflare">
+            <fieldset aria-label="Built on Cloudflare" class="stats reveal d5">
               <div class="stat">
                 <span class="stat-label">storage</span>
                 <span class="stat-value">R2</span>
@@ -68,18 +68,17 @@
                 <span class="stat-label">jobs</span>
                 <span class="stat-value">Queues</span>
               </div>
-            </div>
+            </fieldset>
           </div>
           <div class="hero-panel">
             <div class="card reveal d3" id="install">
               <div class="card-head">
                 <span class="tag">deploy your own</span>
-                <span class="tag" style="color: var(--line-strong)">sh</span>
+                <span class="tag" style="color: var(--line-strong);">sh</span>
               </div>
               <div class="card-body">
                 <pre
                   class="terminal"
-                  aria-label="Install and deploy command"
                 ><span class="prompt" aria-hidden="true">$ </span>bun install &amp;&amp; bunx wrangler deploy <span class="caret" aria-hidden="true"></span></pre>
               </div>
             </div>
@@ -90,32 +89,32 @@
               </div>
               <div class="card-body">
                 <ol
+                  aria-label="Example backup job lifecycle: scheduled, dispatched, cloning, uploading, completed"
                   class="lifecycle"
                   id="lifecycle"
-                  aria-label="Example backup job lifecycle: scheduled, dispatched, cloning, uploading, completed"
                 >
                   <li data-step="0">
-                    <span class="t" aria-hidden="true">00:00</span>
+                    <span aria-hidden="true" class="t">00:00</span>
                     <span class="state">scheduled</span>
                     <span>job queued for repo poll</span>
                   </li>
                   <li data-step="1">
-                    <span class="t" aria-hidden="true">00:01</span>
+                    <span aria-hidden="true" class="t">00:01</span>
                     <span class="state">dispatched</span>
                     <span>worker hands off to container</span>
                   </li>
                   <li data-step="2">
-                    <span class="t" aria-hidden="true">00:04</span>
+                    <span aria-hidden="true" class="t">00:04</span>
                     <span class="state">cloning</span>
                     <span>isolated clone of source repo</span>
                   </li>
                   <li data-step="3">
-                    <span class="t" aria-hidden="true">00:11</span>
+                    <span aria-hidden="true" class="t">00:11</span>
                     <span class="state">uploading</span>
                     <span>checksummed artifact &rarr; R2</span>
                   </li>
                   <li data-step="4">
-                    <span class="t" aria-hidden="true">00:13</span>
+                    <span aria-hidden="true" class="t">00:13</span>
                     <span class="state">completed</span>
                     <span>run recorded in D1</span>
                   </li>
@@ -126,59 +125,61 @@
         </div>
       </section>
 
-      <section class="pipeline field" aria-label="Architecture">
+      <section aria-label="Architecture" class="pipeline field">
         <div class="shell">
           <div class="pipeline-head">
             <span class="tag">fig. 01 — system, exploded view</span>
           </div>
           <div class="pipe-flow" id="pipe-flow">
+            <!-- biome-ignore-start lint/a11y/noNoninteractiveTabindex: keyboard-focusable readout nodes; the comment cannot live inside a start tag (browsers misparse it as attributes) -->
             <div
               class="node"
-              tabindex="0"
               data-readout="GitHub is never written to — gitcask only reads, on the interval you set."
+              tabindex="0"
             >
-              <span class="idx" aria-hidden="true">01</span>
+              <span aria-hidden="true" class="idx">01</span>
               <div class="svc">github</div>
               <div class="title">Your repository</div>
               <div class="desc">Source of truth, polled on your schedule.</div>
             </div>
-            <div class="conn" aria-hidden="true"></div>
+            <div aria-hidden="true" class="conn"></div>
             <div
               class="node"
-              tabindex="0"
               data-readout="The worker schedules jobs and pushes them onto a Cloudflare Queue — no cron guesswork."
+              tabindex="0"
             >
-              <span class="idx" aria-hidden="true">02</span>
+              <span aria-hidden="true" class="idx">02</span>
               <div class="svc">worker + queues</div>
               <div class="title">Orchestration</div>
               <div class="desc">
                 Schedules, dispatches, and completes backup jobs.
               </div>
             </div>
-            <div class="conn" aria-hidden="true"></div>
+            <div aria-hidden="true" class="conn"></div>
             <div
               class="node"
-              tabindex="0"
               data-readout="A container clones the repo in isolation, so credentials and git never touch the worker."
+              tabindex="0"
             >
-              <span class="idx" aria-hidden="true">03</span>
+              <span aria-hidden="true" class="idx">03</span>
               <div class="svc">container</div>
               <div class="title">Clone &amp; upload</div>
               <div class="desc">
                 Isolated execution clones the repo and pushes it up.
               </div>
             </div>
-            <div class="conn" aria-hidden="true"></div>
+            <div aria-hidden="true" class="conn"></div>
             <div
               class="node"
-              tabindex="0"
               data-readout="Artifacts land checksummed in an R2 bucket in your Cloudflare account. Yours to keep."
+              tabindex="0"
             >
-              <span class="idx" aria-hidden="true">04</span>
+              <span aria-hidden="true" class="idx">04</span>
               <div class="svc">r2</div>
               <div class="title">Your mirror</div>
               <div class="desc">Checksummed artifacts in a bucket you own.</div>
             </div>
+            <!-- biome-ignore-end lint/a11y/noNoninteractiveTabindex: keyboard-focusable readout nodes -->
           </div>
           <div class="readout" role="status">
             <span class="tag">readout</span>
@@ -190,7 +191,7 @@
         </div>
       </section>
 
-      <section id="how-it-works" class="section">
+      <section class="section" id="how-it-works">
         <div class="shell">
           <div class="section-head">
             <span class="tag">01 — lifecycle</span>
@@ -204,7 +205,7 @@
           </div>
           <div class="specs">
             <article class="spec">
-              <span class="idx" aria-hidden="true">1.1</span>
+              <span aria-hidden="true" class="idx">1.1</span>
               <h3>Atomic job flow</h3>
               <p>
                 Schedule, dispatch, and complete backup jobs with explicit state
@@ -212,7 +213,7 @@
               </p>
             </article>
             <article class="spec">
-              <span class="idx" aria-hidden="true">1.2</span>
+              <span aria-hidden="true" class="idx">1.2</span>
               <h3>Versioned runs</h3>
               <p>
                 Every backup run is preserved with timestamps, status, and error
@@ -220,7 +221,7 @@
               </p>
             </article>
             <article class="spec">
-              <span class="idx" aria-hidden="true">1.3</span>
+              <span aria-hidden="true" class="idx">1.3</span>
               <h3>Queue-backed execution</h3>
               <p>
                 The worker orchestrates work, while the container handles
@@ -228,7 +229,7 @@
               </p>
             </article>
             <article class="spec">
-              <span class="idx" aria-hidden="true">1.4</span>
+              <span aria-hidden="true" class="idx">1.4</span>
               <h3>Change detection</h3>
               <p>
                 Scheduled backups skip unchanged repos using GitHub's push
@@ -239,7 +240,7 @@
         </div>
       </section>
 
-      <section id="use-cases" class="section">
+      <section class="section" id="use-cases">
         <div class="shell">
           <div class="section-head">
             <span class="tag">02 — use cases</span>
@@ -251,7 +252,7 @@
           </div>
           <div class="grid">
             <article class="feature">
-              <span class="idx" aria-hidden="true">2.1</span>
+              <span aria-hidden="true" class="idx">2.1</span>
               <h3>Off-GitHub copy</h3>
               <p>
                 If GitHub is down or an account is locked, your mirror still
@@ -259,7 +260,7 @@
               </p>
             </article>
             <article class="feature">
-              <span class="idx" aria-hidden="true">2.2</span>
+              <span aria-hidden="true" class="idx">2.2</span>
               <h3>Own your infrastructure</h3>
               <p>
                 Your repos sit in R2 in your Cloudflare account, not in a
@@ -267,7 +268,7 @@
               </p>
             </article>
             <article class="feature">
-              <span class="idx" aria-hidden="true">2.3</span>
+              <span aria-hidden="true" class="idx">2.3</span>
               <h3>Hands-off and scheduled</h3>
               <p>
                 Point gitcask at a repo and it re-mirrors on your interval
@@ -275,7 +276,7 @@
               </p>
             </article>
             <article class="feature">
-              <span class="idx" aria-hidden="true">2.4</span>
+              <span aria-hidden="true" class="idx">2.4</span>
               <h3>Quick setup</h3>
               <p>
                 Cloudflare Workers, D1, R2, and Queues are the only moving
@@ -291,7 +292,7 @@
       <div class="footer-inner">
         <div class="brand"><span class="mark"></span>gitcask</div>
         <span class="colophon">runs on <b>cloudflare</b> workers</span>
-        <nav class="nav" aria-label="Footer"><a href="/health">Health</a></nav>
+        <nav aria-label="Footer" class="nav"><a href="/health">Health</a></nav>
       </div>
     </footer>
 
@@ -334,7 +335,7 @@
     })();
 
     (() => {
-      const readout = document.getElementById("readout-text");
+      const readout = document.querySelector("#readout-text");
       const nodes = document.querySelectorAll("#pipe-flow .node");
       if (!readout || nodes.length === 0) {
         return;

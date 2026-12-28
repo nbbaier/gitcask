@@ -55,9 +55,7 @@ const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 const recentRuns = await db
   .select()
   .from(schema.runs)
-  .where(
-    and(eq(schema.runs.repo_id, id), eq(schema.runs.status, "completed"))
-  );
+  .where(and(eq(schema.runs.repo_id, id), eq(schema.runs.status, "completed")));
 const hasRecentSuccess = recentRuns.some(
   (r) => r.finished_at && r.finished_at > fiveMinAgo
 );
@@ -70,21 +68,23 @@ const hasRecentSuccess = recentRuns.some(
 
 ## Commands you will need
 
-| Purpose   | Command                              | Expected on success |
-|-----------|--------------------------------------|---------------------|
-| Install   | `bun install`                        | exit 0              |
-| Typecheck | `bun run typecheck`                  | exit 0              |
-| Tests     | `bun run test`                       | all pass            |
-| One file  | `bunx vitest run test/api.test.ts`   | file passes         |
-| Lint      | `bun run check`                      | exit 0              |
+| Purpose   | Command                            | Expected on success |
+| --------- | ---------------------------------- | ------------------- |
+| Install   | `bun install`                      | exit 0              |
+| Typecheck | `bun run typecheck`                | exit 0              |
+| Tests     | `bun run test`                     | all pass            |
+| One file  | `bunx vitest run test/api.test.ts` | file passes         |
+| Lint      | `bun run check`                    | exit 0              |
 
 ## Scope
 
 **In scope** (the only files you should modify):
+
 - `src/routes/repos.ts`
 - `test/api.test.ts`
 
 **Out of scope** (do NOT touch):
+
 - The response **shape** of `GET /repos` (`last_run` object with those 4 fields, or null) — the CLI (`cli/format.ts`) renders it.
 - `src/routes/jobs.ts` (`GET /jobs`) — already bounded: it only returns active (queued/running) jobs.
 - `src/routes/runs.ts` (`GET /runs/:id`) — single-run fetch, already fine.
@@ -119,7 +119,12 @@ const latestRows = await db.all<{
 const latestRuns = new Map(
   latestRows.map((r) => [
     r.repo_id,
-    { status: r.status, started_at: r.started_at, finished_at: r.finished_at, error: r.error },
+    {
+      status: r.status,
+      started_at: r.started_at,
+      finished_at: r.finished_at,
+      error: r.error,
+    },
   ])
 );
 ```
@@ -144,7 +149,9 @@ const [recentSuccess] = await db
     )
   )
   .limit(1);
-if (recentSuccess) { /* existing 429 response, unchanged */ }
+if (recentSuccess) {
+  /* existing 429 response, unchanged */
+}
 ```
 
 (SQL `>` on a NULL `finished_at` is falsy, matching the old `r.finished_at &&` guard.)
@@ -175,6 +182,7 @@ const results = await db
 ### Step 4: Tests
 
 In `test/api.test.ts`:
+
 1. **latest-run with interleaved repos** — two repos, two runs each with interleaved `started_at` values; `GET /repos` returns each repo's own newest run (catches GROUP BY mistakes the existing single-repo test wouldn't).
 2. **runs list ordered and limited** — one repo, 3 runs with distinct `started_at`; `GET /repos/:id/runs?limit=2` → 200, exactly 2 rows, newest first; `?limit=0` → 400; no param → all 3, newest first.
 3. **cooldown still enforced** — repo with a completed run `finished_at` 1 minute ago → trigger returns 429; with `finished_at` 10 minutes ago → trigger returns 202. (If an equivalent test already exists, extend rather than duplicate.)

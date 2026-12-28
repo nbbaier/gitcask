@@ -48,7 +48,7 @@ app.route("/health", healthRoutes);
 ## Commands you will need
 
 | Purpose   | Command             | Expected on success |
-|-----------|---------------------|---------------------|
+| --------- | ------------------- | ------------------- |
 | Install   | `bun install`       | exit 0              |
 | Typecheck | `bun run typecheck` | exit 0              |
 | Tests     | `bun run test`      | all pass            |
@@ -57,10 +57,12 @@ app.route("/health", healthRoutes);
 ## Scope
 
 **In scope** (the only files you should modify):
+
 - `src/routes/health.ts`
 - `test/api.test.ts` (add tests)
 
 **Out of scope** (do NOT touch):
+
 - `container/server.ts` — the container's own debug endpoints are a separate decision (DO-binding-only in prod); leave them.
 - `src/index.ts` — the mount point stays; gating happens inside the health router so `GET /health` remains public.
 - `src/lib/auth.ts` — reuse it as-is.

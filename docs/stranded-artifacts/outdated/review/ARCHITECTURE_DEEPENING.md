@@ -11,6 +11,7 @@ A pass over the codebase looking for shallow modules — places where the interf
 Centralised the Job status state machine into [src/services/job-lifecycle.ts](../src/services/job-lifecycle.ts). Five transitions (`markRunning`, `markCompleted`, `recordFailure`, `markFailedByDeadline`, `cancel`) replaced hand-written `UPDATE` blocks in callback, queue consumer, manual cancel, and the scheduler's deadline sweep.
 
 Fixed-in-flight bugs the convention-based clearing had been masking:
+
 - `cancel` and `markCompleted` now clear `deadline_at`.
 - Queue dispatch-failure now creates a Run record.
 - Permanent give-up now fires the failure webhook from the consumer path.

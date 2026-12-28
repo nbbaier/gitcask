@@ -1,0 +1,69 @@
+{
+  "context": {
+    "status": ["queued", "running", "completed", "failed"],
+    "runs": { "min": 0, "max": 3 },
+    "aOp": ["none", "complete"],
+    "bOp": ["none", "deadline", "cancel"],
+    "clobber": "bool"
+  },
+  "guards": {
+    "aCanArmComplete": "status == 'running' && aOp == 'none'",
+    "aArmedComplete": "aOp == 'complete'",
+    "bCanArmDeadline": "status == 'running' && bOp == 'none'",
+    "bArmedDeadline": "bOp == 'deadline'",
+    "bCanArmCancel": "(status == 'queued' || status == 'running') && bOp == 'none'",
+    "bArmedCancel": "bOp == 'cancel'"
+  },
+  "actions": {
+    "aArmComplete": { "aOp": "'complete'" },
+    "aCommitComplete": {
+      "clobber": "status != 'running' ? true : clobber",
+      "runs": "runs + 1",
+      "status": "'completed'",
+      "aOp": "'none'"
+    },
+    "bArmDeadline": { "bOp": "'deadline'" },
+    "bCommitDeadline": {
+      "clobber": "status != 'running' ? true : clobber",
+      "runs": "runs + 1",
+      "status": "'failed'",
+      "bOp": "'none'"
+    },
+    "bArmCancel": { "bOp": "'cancel'" },
+    "bCommitCancel": {
+      "clobber": "(status != 'running' && status != 'queued') ? true : clobber",
+      "runs": "runs + 1",
+      "status": "'failed'",
+      "bOp": "'none'"
+    }
+  },
+  "citations": {
+    "aCanArmComplete": "src/services/job-lifecycle.ts:218",
+    "aArmedComplete": "src/services/job-lifecycle.ts:223-233",
+    "aCommitComplete": "src/services/job-lifecycle.ts:223-233",
+    "bCanArmDeadline": "src/services/job-lifecycle.ts:438-444",
+    "bArmedDeadline": "src/services/job-lifecycle.ts:431-455",
+    "bCommitDeadline": "src/services/job-lifecycle.ts:431-455",
+    "bCanArmCancel": "src/services/job-lifecycle.ts:490-496",
+    "bArmedCancel": "src/services/job-lifecycle.ts:483-496",
+    "bCommitCancel": "src/services/job-lifecycle.ts:483-496"
+  },
+  "fairness": "none",
+  "assumptions": [
+    "Pre-fix estimate: each commit writes the new status after a stale read and does not put that status back into the UPDATE. Two callers can both pass the read."
+  ],
+  "rules": [
+    {
+      "id": "OneRun",
+      "kind": "never",
+      "description": "One job has one terminal run.",
+      "when": "runs > 1"
+    },
+    {
+      "id": "NoClobber",
+      "kind": "never",
+      "description": "A terminal write does not replace a status the caller did not observe.",
+      "when": "clobber"
+    }
+  ]
+}

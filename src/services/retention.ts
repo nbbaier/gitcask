@@ -1,6 +1,5 @@
 import { and, asc, desc, eq, inArray, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
 import * as schema from "../db/schema.ts";
 import type { Env } from "../types.ts";
 
@@ -31,6 +30,7 @@ export async function runRetentionCleanup(env: Env): Promise<void> {
     .limit(RETENTION_REPO_BATCH_SIZE);
 
   for (const { repo_id } of reposWithExpiredArtifacts) {
+    // biome-ignore lint/performance/noAwaitInLoops: process repos in bounded batches to limit memory
     const artifactsToDelete = await db
       .select()
       .from(schema.artifacts)
@@ -45,6 +45,7 @@ export async function runRetentionCleanup(env: Env): Promise<void> {
       .limit(RETENTION_ARTIFACT_BATCH_SIZE);
 
     for (const artifact of artifactsToDelete) {
+      // biome-ignore lint/performance/noAwaitInLoops: sequential deletion keeps R2 and D1 consistent
       await deleteArtifact(env, artifact.object_key);
       await db
         .delete(schema.artifacts)
@@ -74,6 +75,7 @@ export async function runRetentionCleanup(env: Env): Promise<void> {
       .where(inArray(schema.artifacts.run_id, staleRunIds));
 
     for (const artifact of orphanedArtifacts) {
+      // biome-ignore lint/performance/noAwaitInLoops: sequential deletion keeps R2 and D1 consistent
       await deleteArtifact(env, artifact.object_key);
     }
 

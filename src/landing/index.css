@@ -277,6 +277,10 @@ h1 .accent-word {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+  min-inline-size: 0;
+  padding: 0;
+  /* fieldset reset: neutralize UA styles so the group renders like the div it replaced */
+  margin: 0;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -624,6 +628,7 @@ h1 .accent-word {
   border-bottom: 1px solid var(--line);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: selector order is cascade-sensitive; do not reorder */
 .spec .idx {
   font-family: var(--mono);
   font-size: 12px;
@@ -667,6 +672,7 @@ h1 .accent-word {
   background: var(--blue-soft);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: selector order is cascade-sensitive; do not reorder */
 .feature .idx {
   display: block;
   margin-bottom: 22px;

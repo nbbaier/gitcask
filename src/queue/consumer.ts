@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
 import * as schema from "../db/schema.ts";
 import { fireWebhook } from "../lib/webhook.ts";
 import { dispatch } from "../services/backup-dispatcher.ts";
@@ -47,7 +46,7 @@ export async function handleQueueMessage(
     repo: `${repo.owner}/${repo.name}`,
   });
 
-  const result = await dispatch(job_id, repo, env);
+  const result = await dispatch(job_id, repo, env, attempt);
   if (result.accepted) {
     console.log("[queue] container accepted job", { job_id });
     message.ack();
@@ -60,7 +59,13 @@ export async function handleQueueMessage(
     error: errorMsg,
   });
 
-  const failure = await recordFailure(db, env.JOB_QUEUE, job_id, errorMsg);
+  const failure = await recordFailure(
+    db,
+    env.JOB_QUEUE,
+    job_id,
+    errorMsg,
+    attempt
+  );
   if (!failure.ok) {
     console.error("[queue] could not record dispatch failure", {
       job_id,

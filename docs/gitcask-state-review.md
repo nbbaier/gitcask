@@ -33,13 +33,13 @@ imports.
 Unmerged branch work was distilled rather than merged. Do not merge these
 branches wholesale.
 
-| Branch                      | Outcome                                                                                              |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `feat/backup-observability` | Salvaged to [backup-observability.md](./stranded-artifacts/backup-observability.md); Phase 1 input (#24). |
-| `spike/native-git-client`   | Salvaged to [native-git-client.md](./stranded-artifacts/native-git-client.md); parked alternative.    |
+| Branch                      | Outcome                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `feat/backup-observability` | Salvaged to [backup-observability.md](./stranded-artifacts/backup-observability.md); Phase 1 input (#24).              |
+| `spike/native-git-client`   | Salvaged to [native-git-client.md](./stranded-artifacts/native-git-client.md); parked alternative.                     |
 | `explore/dynamic-worker`    | Salvaged to [dynamic-workers-opportunities.md](./stranded-artifacts/dynamic-workers-opportunities.md); deferred ideas. |
-| `feat/landing-page`         | Superseded: the extracted `src/landing/` structure and text-module rule landed in the June sprint.   |
-| `feat/landing-page-2`       | Design reference only; old base.                                                                     |
+| `feat/landing-page`         | Superseded: the extracted `src/landing/` structure and text-module rule landed in the June sprint.                     |
+| `feat/landing-page-2`       | Design reference only; old base.                                                                                       |
 
 ## Cloudflare resources
 
@@ -47,15 +47,15 @@ IaC is `wrangler.jsonc` (no Alchemy). `env.production` redeclares every binding
 because bindings don't inherit (see [ops.md](./ops.md)); both environments
 point at the same D1 database, R2 bucket, and queue.
 
-| Resource       | Binding/config                                                | Notes                                                                                                                                      |
-| -------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Worker         | `name: gitcask`, `main: src/index.ts`                         | Hono app, queue consumer, scheduled handler. Production: custom domain `gitcask.com`, `workers_dev: true`, `WORKER_URL=https://gitcask.com`. |
-| D1             | `DB`, `gitcask-db`, id `8fb034f5-4e68-4f19-adad-b112ec374e00` | Stores repos, jobs, runs, artifacts. Migrations in `drizzle/`; remote DB migrated and used in #19.                                          |
+| Resource       | Binding/config                                                | Notes                                                                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker         | `name: gitcask`, `main: src/index.ts`                         | Hono app, queue consumer, scheduled handler. Production: custom domain `gitcask.com`, `workers_dev: true`, `WORKER_URL=https://gitcask.com`.                                                                      |
+| D1             | `DB`, `gitcask-db`, id `8fb034f5-4e68-4f19-adad-b112ec374e00` | Stores repos, jobs, runs, artifacts. Migrations in `drizzle/`; remote DB migrated and used in #19.                                                                                                                |
 | R2             | `BUCKET`, `gitcask-backups`                                   | Worker writes `latest.json`, lists/deletes objects, runs retention cleanup. Container uploads tar/metadata via S3 credentials, not the binding; bucket name is hard-coded in `src/services/backup-dispatcher.ts`. |
-| Queue          | `JOB_QUEUE`, `gitcask-jobs` producer/consumer                 | Batch size 1, concurrency 4. Manual/scheduled triggers enqueue; consumer dispatches and retries.                                           |
-| Durable Object | `CONTAINER`, class `BackupContainer`                          | Wraps the Cloudflare Container and proxies port 8788.                                                                                      |
-| Container      | `gitcask-backup`, `./container/Dockerfile`, basic, max 1      | Deployed and exercised in #19.                                                                                                             |
-| Cron           | `*/5 * * * *`                                                 | Scheduler and retention cleanup run on each tick.                                                                                          |
+| Queue          | `JOB_QUEUE`, `gitcask-jobs` producer/consumer                 | Batch size 1, concurrency 4. Manual/scheduled triggers enqueue; consumer dispatches and retries.                                                                                                                  |
+| Durable Object | `CONTAINER`, class `BackupContainer`                          | Wraps the Cloudflare Container and proxies port 8788.                                                                                                                                                             |
+| Container      | `gitcask-backup`, `./container/Dockerfile`, basic, max 1      | Deployed and exercised in #19.                                                                                                                                                                                    |
+| Cron           | `*/5 * * * *`                                                 | Scheduler and retention cleanup run on each tick.                                                                                                                                                                 |
 
 Secrets: `ADMIN_TOKEN`, `GITHUB_PAT`, `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`.

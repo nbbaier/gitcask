@@ -19,17 +19,17 @@ pre-existing errors (fixed by plan 001).
 
 ## Execution order & status
 
-| Plan | Title | Priority | Effort | Depends on | Status |
-|------|-------|----------|--------|------------|--------|
-| 001  | Verification baseline: typecheck script, green lint, CI | P1 | S | — | TODO |
-| 002  | Backfill deadline-sweep and cancel-endpoint tests | P1 | S | 001 | TODO |
-| 003  | Auth-gate the worker debug endpoints | P1 | S | 001 | TODO |
-| 004  | Sweep stuck `queued` jobs past their deadline | P1 | S | 002 | TODO |
-| 005  | Single active job per repo (partial unique index) + race-safe transitions | P2 | M | 002, 004 | TODO |
-| 006  | Bound the run queries (SQL latest-run, list limits, cooldown) | P2 | M | 001 | TODO |
-| 007  | Repo hygiene: gitignore, junk files, wrangler dedup, landing extraction | P3 | S | 001 | TODO |
-| 008  | Input/auth hardening: timing-safe compare, bounds, owner/name validation | P3 | S | 001 (after 005, 006) | TODO |
-| 009  | Backup visibility: latest/artifacts endpoints + restore design memo | P3 | M | 001 | TODO |
+| Plan | Title                                                                     | Priority | Effort | Depends on           | Status |
+| ---- | ------------------------------------------------------------------------- | -------- | ------ | -------------------- | ------ |
+| 001  | Verification baseline: typecheck script, green lint, CI                   | P1       | S      | —                    | TODO   |
+| 002  | Backfill deadline-sweep and cancel-endpoint tests                         | P1       | S      | 001                  | TODO   |
+| 003  | Auth-gate the worker debug endpoints                                      | P1       | S      | 001                  | TODO   |
+| 004  | Sweep stuck `queued` jobs past their deadline                             | P1       | S      | 002                  | TODO   |
+| 005  | Single active job per repo (partial unique index) + race-safe transitions | P2       | M      | 002, 004             | TODO   |
+| 006  | Bound the run queries (SQL latest-run, list limits, cooldown)             | P2       | M      | 001                  | TODO   |
+| 007  | Repo hygiene: gitignore, junk files, wrangler dedup, landing extraction   | P3       | S      | 001                  | TODO   |
+| 008  | Input/auth hardening: timing-safe compare, bounds, owner/name validation  | P3       | S      | 001 (after 005, 006) | TODO   |
+| 009  | Backup visibility: latest/artifacts endpoints + restore design memo       | P3       | M      | 001                  | TODO   |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 

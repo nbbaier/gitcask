@@ -3,5 +3,13 @@
   "extends": ["ultracite/biome/core"],
   "javascript": {
     "globals": ["Bun"]
+  },
+  "linter": {
+    "rules": {
+      // The landing stylesheet deliberately uses modern CSS features
+      // (::selection, backdrop-filter, text-wrap, ...) with graceful
+      // degradation; the Baseline lint would otherwise ban them.
+      "suspicious": { "useBaseline": "off" }
+    }
   }
 }

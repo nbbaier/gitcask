@@ -1,0 +1,42 @@
+{
+  "id": "jobTerminal",
+  "initial": "open",
+  "context": {
+    "status": "running",
+    "runs": 0,
+    "aOp": "none",
+    "bOp": "none",
+    "clobber": false
+  },
+  "states": {
+    "open": {
+      "on": {
+        "A_ARM_COMPLETE": {
+          "guard": "aCanArmComplete",
+          "actions": ["aArmComplete"]
+        },
+        "A_COMMIT_COMPLETE": {
+          "guard": "aArmedComplete",
+          "actions": ["aCommitComplete"]
+        },
+        "B_ARM_DEADLINE": {
+          "guard": "bCanArmDeadline",
+          "actions": ["bArmDeadline"]
+        },
+        "B_COMMIT_DEADLINE": {
+          "guard": "bArmedDeadline",
+          "actions": ["bCommitDeadline"]
+        },
+        "B_ARM_CANCEL": {
+          "guard": "bCanArmCancel",
+          "actions": ["bArmCancel"]
+        },
+        "B_COMMIT_CANCEL": {
+          "guard": "bArmedCancel",
+          "actions": ["bCommitCancel"]
+        },
+        "TICK": {}
+      }
+    }
+  }
+}

@@ -42,7 +42,6 @@ api.route("/runs", runsRoutes);
 api.route("/jobs", jobsRoutes);
 app.route("/", api);
 
-// biome-ignore lint/performance/noBarrelFile: We need to export the container for the container to be used
 export { BackupContainer } from "./container.ts";
 
 export default {
@@ -50,6 +49,7 @@ export default {
 
   async queue(batch: MessageBatch<QueueMessage>, env: Env): Promise<void> {
     for (const message of batch.messages) {
+      // biome-ignore lint/performance/noAwaitInLoops: queue messages must be handled in order
       await handleQueueMessage(message, env);
     }
   },

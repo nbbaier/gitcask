@@ -1,7 +1,6 @@
 import { and, eq, inArray, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
 import * as schema from "../db/schema.ts";
 import { fetchGitHubRepo } from "../lib/github.ts";
 import { enqueueJob } from "../services/job-lifecycle.ts";
@@ -226,6 +225,20 @@ app.delete("/:id", async (c) => {
     return c.json({ error: "Repo not found" }, 404);
   }
 
+  const [activeJob] = await db
+    .select({ id: schema.jobs.id })
+    .from(schema.jobs)
+    .where(
+      and(
+        eq(schema.jobs.repo_id, id),
+        or(eq(schema.jobs.status, "queued"), eq(schema.jobs.status, "running"))
+      )
+    );
+
+  if (activeJob) {
+    return c.json({ error: "A job is queued or running" }, 409);
+  }
+
   // Delete related records first (artifacts, runs, jobs), then the repo
   const jobRows = await db
     .select({ id: schema.jobs.id })
@@ -258,6 +271,7 @@ app.delete("/:id", async (c) => {
   const prefix = `repos/${existing.owner}/${existing.name}/`;
   let cursor: string | undefined;
   do {
+    // biome-ignore lint/performance/noAwaitInLoops: cursor pagination is sequential by definition
     const listed = await c.env.BUCKET.list({ prefix, cursor });
     if (listed.objects.length > 0) {
       await Promise.all(
@@ -320,14 +334,26 @@ app.post("/:id/trigger", async (c) => {
   }
 
   // Create job and route it through the queue so retries behave like scheduled work.
-  const jobId = await enqueueJob(db, c.env.JOB_QUEUE, id, "manual");
+  const enqueued = await enqueueJob(db, c.env.JOB_QUEUE, id, "manual");
+  if (!enqueued.ok) {
+    switch (enqueued.reason) {
+      case "active-job":
+        return c.json({ error: "A job is already queued or running" }, 409);
+      case "queue-failed":
+        return c.json({ error: "Failed to enqueue job" }, 503);
+      default: {
+        const unexpected: never = enqueued.reason;
+        throw new Error(`Unexpected enqueue failure: ${String(unexpected)}`);
+      }
+    }
+  }
 
   console.log("[trigger] enqueued manual job", {
-    job_id: jobId,
+    job_id: enqueued.jobId,
     repo: `${repo.owner}/${repo.name}`,
   });
 
-  return c.json({ job_id: jobId, status: "queued" }, 202);
+  return c.json({ job_id: enqueued.jobId, status: "queued" }, 202);
 });
 
 // GET /repos/:id/runs - List runs for a repo

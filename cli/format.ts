@@ -141,9 +141,8 @@ export function formatRunDetail(run: RunDetail): string {
     `Error:    ${run.error ?? "-"}`,
   ];
 
-  const artifacts = run.artifacts;
-  if (artifacts && artifacts.length > 0) {
-    lines.push("", "Artifacts:", formatTable(artifacts, artifactColumns));
+  if (run.artifacts.length > 0) {
+    lines.push("", "Artifacts:", formatTable(run.artifacts, artifactColumns));
   } else {
     lines.push("", "No artifacts.");
   }

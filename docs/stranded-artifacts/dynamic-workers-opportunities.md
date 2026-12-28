@@ -96,4 +96,3 @@ visibility work lands. This could make a "queryable backup" claim more honest.
   clone URLs into logs or persisted event details.
 - Prefer simple Worker code first; introduce Dynamic Workers only if they
   materially improve isolation, binding control, or operational clarity.
-

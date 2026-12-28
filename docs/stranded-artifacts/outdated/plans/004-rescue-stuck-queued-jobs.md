@@ -65,14 +65,14 @@ then sets `status='failed'`, clears `stage`/`stage_updated_at`/`deadline_at`, an
   - scheduler: `src/services/scheduler.ts:69` same;
   - retry requeue: `src/services/job-lifecycle.ts:187` (`recordFailure`) sets a fresh `computeDeadline()` when flipping back to `queued`;
   - `markRunning` refreshes it (`job-lifecycle.ts:48`).
-  Retry queue delays are at most 8 seconds (`retryBackoffMs = 2 ** attempt * 1000`, attempts ≤ 4), so a healthy queued job is consumed long before a 15-minute deadline; sweeping queued-past-deadline cannot race a legitimate delivery. (Caveat: a >15-minute queue outage would fail queued jobs rather than run them late — acceptable: a failed run with a clear error beats a silent permanent block.)
+    Retry queue delays are at most 8 seconds (`retryBackoffMs = 2 ** attempt * 1000`, attempts ≤ 4), so a healthy queued job is consumed long before a 15-minute deadline; sweeping queued-past-deadline cannot race a legitimate delivery. (Caveat: a >15-minute queue outage would fail queued jobs rather than run them late — acceptable: a failed run with a clear error beats a silent permanent block.)
 - `drizzle-orm` operators in use: `and`, `eq`, `lte` are already imported in scheduler.ts; you will need `or` added to that import.
 - Tests: after plan 002, `test/scheduler.test.ts` has a `describe("handleScheduledEvent deadline sweep")` block with running-job cases. Follow its structure (fake timers, direct `env.DB.prepare(...)` inserts, `handleScheduledEvent({ ...env, JOB_QUEUE: { send } as never })`).
 
 ## Commands you will need
 
 | Purpose   | Command                                  | Expected on success |
-|-----------|------------------------------------------|---------------------|
+| --------- | ---------------------------------------- | ------------------- |
 | Install   | `bun install`                            | exit 0              |
 | Typecheck | `bun run typecheck`                      | exit 0              |
 | Tests     | `bun run test`                           | all pass            |
@@ -82,11 +82,13 @@ then sets `status='failed'`, clears `stage`/`stage_updated_at`/`deadline_at`, an
 ## Scope
 
 **In scope** (the only files you should modify):
+
 - `src/services/scheduler.ts`
 - `src/services/job-lifecycle.ts`
 - `test/scheduler.test.ts`
 
 **Out of scope** (do NOT touch):
+
 - `src/routes/callback.ts` / `src/queue/consumer.ts` — making the status-write + queue-send atomic is NOT attempted here (the sweep is the chosen safety net; an outbox pattern would be over-engineering at this scale).
 - `src/routes/repos.ts` — the active-job guard is plan 005's territory.
 
@@ -103,11 +105,8 @@ then sets `status='failed'`, clears `stage`/`stage_updated_at`/`deadline_at`, an
 In `src/services/scheduler.ts`, add `or` to the drizzle-orm import and change the stale-jobs filter to include queued jobs:
 
 ```ts
-or(
-  eq(schema.jobs.status, "running"),
-  eq(schema.jobs.status, "queued")
-),
-lte(schema.jobs.deadline_at, timestamp)
+or(eq(schema.jobs.status, "running"), eq(schema.jobs.status, "queued")),
+  lte(schema.jobs.deadline_at, timestamp);
 ```
 
 (both inside the existing `and(...)`).

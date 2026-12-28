@@ -51,7 +51,9 @@ describe("GET / landing page", () => {
 
   it("resolves every in-page anchor to a real element id", async () => {
     const { body } = await fetchLanding();
-    const anchors = [...body.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    const anchors = [...body.matchAll(/href="#(?<id>[^"]+)"/gu)]
+      .map((m) => m.groups?.id)
+      .filter((id): id is string => id !== undefined);
     expect(anchors).toContain("install");
     for (const id of anchors) {
       expect(body).toContain(`id="${id}"`);
@@ -60,13 +62,14 @@ describe("GET / landing page", () => {
 
   it("links only to public same-origin paths", async () => {
     const { body } = await fetchLanding();
-    const paths = [...body.matchAll(/href="(\/[^"#?]*)"/g)]
-      .map((m) => m[1])
+    const paths = [...body.matchAll(/href="(?<path>\/[^"#?]*)"/gu)]
+      .map((m) => m.groups?.path)
       .filter((path): path is string => path !== undefined);
     expect(paths).toContain("/health");
     expect(paths).not.toContain("/repos");
 
     for (const path of new Set(paths)) {
+      // biome-ignore lint/performance/noAwaitInLoops: checks each linked path sequentially
       const { status } = await fetchPath(path);
       expect(status).toBeLessThan(400);
     }

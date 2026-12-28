@@ -58,7 +58,8 @@ async function timingSafeStringEqual(a: string, b: string): Promise<boolean> {
 }
 ```
 
-  (If TypeScript types for `timingSafeEqual` exist in the installed `@cloudflare/workers-types`, drop the suppression. Check first: `grep -rn "timingSafeEqual" node_modules/@cloudflare/workers-types/ | head -3`.)
+(If TypeScript types for `timingSafeEqual` exist in the installed `@cloudflare/workers-types`, drop the suppression. Check first: `grep -rn "timingSafeEqual" node_modules/@cloudflare/workers-types/ | head -3`.)
+
 - `src/routes/repos.ts:20-27` — POST /repos validation: non-empty owner/name; `interval < 5` rejected. `src/routes/repos.ts:185-190` — PATCH validates `interval_minutes < 5` only; `min_full_backup_days < 1` rejected at 196–201.
 - GitHub naming rules (the validation target): owner (user/org login): alphanumeric and hyphens, no leading/trailing/double hyphen, max 39 chars. Repo name: alphanumeric, `.`, `_`, `-`, max 100 chars, and not `.` or `..`. A pragmatic boundary check:
   - owner: `/^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/`
@@ -69,7 +70,7 @@ async function timingSafeStringEqual(a: string, b: string): Promise<boolean> {
 ## Commands you will need
 
 | Purpose   | Command                            | Expected on success |
-|-----------|------------------------------------|---------------------|
+| --------- | ---------------------------------- | ------------------- |
 | Install   | `bun install`                      | exit 0              |
 | Typecheck | `bun run typecheck`                | exit 0              |
 | Tests     | `bun run test`                     | all pass            |
@@ -79,11 +80,13 @@ async function timingSafeStringEqual(a: string, b: string): Promise<boolean> {
 ## Scope
 
 **In scope** (the only files you should modify):
+
 - `src/lib/auth.ts`
 - `src/routes/repos.ts` (POST `/` and PATCH `/:id` handlers only)
 - `test/api.test.ts`
 
 **Out of scope** (do NOT touch):
+
 - `container/server.ts` — it receives owner/name only after Worker-side validation.
 - The GitHub-API validation call (`validateGitHubRepoAccess`) — it stays; the regex is a pre-filter, not a replacement.
 - Webhook URL validation (`WEBHOOK_URL` is operator-set config, not user input).

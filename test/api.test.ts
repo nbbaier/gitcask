@@ -696,6 +696,7 @@ describe("Gitcask API", () => {
       ];
 
       for (const artifact of artifactRows) {
+        // biome-ignore lint/performance/noAwaitInLoops: test seeding of ordered rows
         await env.DB.prepare(
           "INSERT INTO artifacts (id, run_id, repo_id, object_key, sha256, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
         )

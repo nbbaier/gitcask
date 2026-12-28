@@ -40,7 +40,7 @@ JSON.stringify({
   sha256: payload.sha256,
   size_bytes: payload.size_bytes,
   timestamp: result.finishedAt,
-})
+});
 ```
 
 - `src/routes/runs.ts` — `GET /runs/:id` already returns a run **with its artifacts array** (the only existing artifact exposure; reachable only if you already know a run ID).
@@ -52,17 +52,18 @@ JSON.stringify({
 
 ## Commands you will need
 
-| Purpose   | Command                            | Expected on success |
-|-----------|------------------------------------|---------------------|
-| Install   | `bun install`                      | exit 0              |
-| Typecheck | `bun run typecheck`                | exit 0              |
-| Tests     | `bun run test`                     | all pass            |
-| Lint      | `bun run check`                    | exit 0              |
-| CLI smoke | `bun run cli -- --help`            | command list prints |
+| Purpose   | Command                 | Expected on success |
+| --------- | ----------------------- | ------------------- |
+| Install   | `bun install`           | exit 0              |
+| Typecheck | `bun run typecheck`     | exit 0              |
+| Tests     | `bun run test`          | all pass            |
+| Lint      | `bun run check`         | exit 0              |
+| CLI smoke | `bun run cli -- --help` | command list prints |
 
 ## Scope
 
 **In scope** (the only files you should modify/create):
+
 - `src/routes/repos.ts` (two new GET routes)
 - `cli/commands/repos.ts` or a new `cli/commands/artifacts.ts` (one new CLI command)
 - `cli/index.ts` (register the command, if a new file)
@@ -70,6 +71,7 @@ JSON.stringify({
 - `plans/009-design-restore.md` (create — the Part B memo)
 
 **Out of scope** (do NOT touch):
+
 - Any download/streaming/presigned-URL implementation — Part B designs it; nobody builds it under this plan.
 - `container/server.ts`, `src/routes/callback.ts`, retention.
 - Response shapes of existing endpoints.
@@ -114,6 +116,7 @@ Add `gitcask repos latest <repo-id>` (or `artifacts <repo-id>` — match the exi
 ### Step A4: Tests
 
 In `test/api.test.ts`:
+
 1. `GET /repos/:id/latest` with no backup → 404 "No completed backup yet".
 2. Seed `env.BUCKET.put("repos/test-owner/test-repo/latest.json", ...)` + matching repo row → 200 with the seeded fields.
 3. `GET /repos/:id/artifacts` → seed repo + job + run + 2 artifact rows with distinct `created_at` → 200, 2 rows, newest first, `sha256` present.

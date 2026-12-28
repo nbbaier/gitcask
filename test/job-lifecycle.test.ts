@@ -15,7 +15,7 @@ import {
 } from "../src/services/job-lifecycle.ts";
 import { applyMigrations } from "./helpers/migrations.ts";
 
-const UNIQUE_CONSTRAINT = /UNIQUE constraint failed/;
+const UNIQUE_CONSTRAINT = /UNIQUE constraint failed/u;
 
 async function seedRepo(
   owner = "race-owner",

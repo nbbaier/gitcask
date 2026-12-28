@@ -7,18 +7,6 @@
  * Reads R2 credentials from .dev.vars.
  * Pass --dry-run to preview changes without modifying anything.
  */
-
-// Bun auto-loads .env but not .dev.vars — load it manually
-const devVars = Bun.file(".dev.vars");
-if (await devVars.exists()) {
-  for (const line of (await devVars.text()).split("\n")) {
-    const match = line.match(/^(\w+)=(.+)$/);
-    if (match) {
-      process.env[match[1]] = match[2];
-    }
-  }
-}
-
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -26,12 +14,24 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 
+// Bun auto-loads .env but not .dev.vars — load it manually
+const devVars = Bun.file(".dev.vars");
+if (await devVars.exists()) {
+  const text = await devVars.text();
+  for (const line of text.split("\n")) {
+    const match = line.match(/^(?<key>\w+)=(?<value>.+)$/u);
+    if (match) {
+      process.env[match.groups.key] = match.groups.value;
+    }
+  }
+}
+
 const OLD_PREFIX = "git-backup/repos/";
 const NEW_PREFIX = "repos/";
 const BUCKET = "gitcask-backups";
 const DRY_RUN = process.argv.includes("--dry-run");
 
-const endpoint = process.env.R2_ENDPOINT?.replace(/\/git-backup\/?$/, "");
+const endpoint = process.env.R2_ENDPOINT?.replace(/\/git-backup\/?$/u, "");
 if (!endpoint) {
   console.error("R2_ENDPOINT not set (check .dev.vars)");
   process.exit(1);
@@ -51,6 +51,7 @@ async function listAllObjects(prefix: string): Promise<string[]> {
   let continuationToken: string | undefined;
 
   do {
+    // biome-ignore lint/performance/noAwaitInLoops: pagination is sequential by definition
     const res = await s3.send(
       new ListObjectsV2Command({
         Bucket: BUCKET,
@@ -113,10 +114,11 @@ let failed = 0;
 
 for (const key of keys) {
   try {
+    // biome-ignore lint/performance/noAwaitInLoops: migrate one object at a time to avoid hammering R2
     await migrateKey(key);
-    success++;
+    success += 1;
   } catch (err) {
-    failed++;
+    failed += 1;
     console.error(`Failed: ${key}`, err instanceof Error ? err.message : err);
   }
 }

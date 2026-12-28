@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
 import * as schema from "../db/schema.ts";
 import { fireWebhook } from "../lib/webhook.ts";
 import type {
@@ -25,7 +24,7 @@ app.post("/:id/progress", async (c) => {
     "fetching_metadata",
     "uploading_metadata",
   ];
-  const stage = body.stage as JobStage;
+  const stage = body.stage as JobStage | undefined;
 
   console.log("[progress] received", { job_id: jobId, stage });
 
@@ -83,9 +82,9 @@ async function recordSuccessfulBackup(
   }
 
   if (
-    payload.sha256 != null &&
-    payload.size_bytes != null &&
-    payload.object_key != null
+    typeof payload.sha256 === "string" &&
+    typeof payload.size_bytes === "number" &&
+    typeof payload.object_key === "string"
   ) {
     await db.insert(schema.artifacts).values({
       id: crypto.randomUUID(),

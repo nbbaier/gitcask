@@ -1,6 +1,5 @@
 import { and, eq, lte, or } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-// biome-ignore lint/performance/noNamespaceImport: schema is consumed as a namespace
 import * as schema from "../db/schema.ts";
 import type { Env, QueueMessage } from "../types.ts";
 
@@ -416,9 +415,7 @@ export async function recordFailure(
 }
 
 export type MarkFailedByDeadlineResult =
-  | { ok: true }
-  | NotFound
-  | WrongStatus<"not-running">;
+  { ok: true } | NotFound | WrongStatus<"not-running">;
 
 export async function markFailedByDeadline(
   db: DB,

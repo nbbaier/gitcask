@@ -54,22 +54,24 @@ The repo has tests (vitest) and lint (ultracite/Biome) but **no typecheck script
 
 ## Commands you will need
 
-| Purpose   | Command              | Expected on success            |
-|-----------|----------------------|--------------------------------|
-| Install   | `bun install`        | exit 0                         |
-| Typecheck | `bunx tsc --noEmit`  | exit 0, no output              |
-| Tests     | `bun run test`       | `Tests  24 passed (24)` (or more) |
-| Lint      | `bun run check`      | exit 0 after Step 2            |
+| Purpose   | Command             | Expected on success               |
+| --------- | ------------------- | --------------------------------- |
+| Install   | `bun install`       | exit 0                            |
+| Typecheck | `bunx tsc --noEmit` | exit 0, no output                 |
+| Tests     | `bun run test`      | `Tests  24 passed (24)` (or more) |
+| Lint      | `bun run check`     | exit 0 after Step 2               |
 
 ## Scope
 
 **In scope** (the only files you should modify/create):
+
 - `package.json` (add one script)
 - `biome.jsonc` (add ignore entries)
 - `test/env.d.ts` (add a suppression comment only)
 - `.github/workflows/ci.yml` (create)
 
 **Out of scope** (do NOT touch):
+
 - Any file in `src/`, `cli/`, `container/` — this plan changes no application code.
 - `wrangler.jsonc`, deploy scripts — CI here is verification-only, no deploy job.
 - `.claude/settings.local.json` itself — do not reformat it; exclude it from lint instead.
@@ -125,7 +127,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   pull_request:
 
 jobs:

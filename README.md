@@ -33,12 +33,10 @@ R2_ENDPOINT=https://your-account-id.r2.cloudflarestorage.com
 
 Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) with the following permissions:
 
-
 | Permission   | Access    | Why                                            |
 | ------------ | --------- | ---------------------------------------------- |
 | **Contents** | Read-only | `git clone --mirror` to back up repo data      |
 | **Metadata** | Read-only | Fetch repo description, topics, language, etc. |
-
 
 You can scope the token to "All repositories" or limit it to specific repos.
 
@@ -117,7 +115,6 @@ bun run fix        # auto-fix issues
 
 ## Scripts
 
-
 | Script                     | Description                     |
 | -------------------------- | ------------------------------- |
 | `bun run dev`              | Start the Worker locally        |
@@ -129,7 +126,6 @@ bun run fix        # auto-fix issues
 | `bun run typecheck`        | Type check with tsc             |
 | `bun run check`            | Lint and format check           |
 | `bun run fix`              | Auto-fix lint/format issues     |
-
 
 ## Production Deployment
 

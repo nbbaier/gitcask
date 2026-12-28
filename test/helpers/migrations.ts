@@ -54,6 +54,7 @@ export async function applyMigrations(db: D1Database): Promise<void> {
   `;
 
   for (const stmt of migration.split(";").filter((s) => s.trim())) {
+    // biome-ignore lint/performance/noAwaitInLoops: statements are order-dependent DDL
     await db.prepare(stmt).run();
   }
 }

@@ -33,10 +33,12 @@ Reviewed Worker API routes, queue/scheduler/retention services, container backup
 - Running `bun run test` fails before tests start with: `Could not read file: /workspace/gitcask/wrangler.toml`.
 
 **Impact**
+
 - CI/local test execution is blocked by default.
 - Regressions can slip through because tests are not runnable without manual config changes.
 
 **Recommendation**
+
 - Update `vitest.config.ts` to use `wrangler.jsonc` (`configPath: "./wrangler.jsonc"`).
 
 ### 2) README API example contains malformed header (Medium)
@@ -44,9 +46,11 @@ Reviewed Worker API routes, queue/scheduler/retention services, container backup
 - The "Add a repo to back up" curl snippet has `Content-Type: application/` (truncated) instead of `application/json`.
 
 **Impact**
+
 - New users copying the command are likely to get avoidable request failures.
 
 **Recommendation**
+
 - Fix snippet to `-H "Content-Type: application/json"`.
 
 ### 3) Retention cleanup is O(all repos × all artifacts) each cron tick (Medium)
@@ -55,10 +59,12 @@ Reviewed Worker API routes, queue/scheduler/retention services, container backup
 - This runs on every scheduled event.
 
 **Impact**
+
 - As data grows, cron duration and D1/R2 operation volume can grow sharply.
 - Potential timeout and cost pressure at scale.
 
 **Recommendation**
+
 - Move toward paginated/batched cleanup with explicit limits per tick.
 - Consider per-repo watermarking and resumable cursor state.
 - Prefer set-based D1 queries where possible before object-store deletions.
@@ -69,10 +75,12 @@ Reviewed Worker API routes, queue/scheduler/retention services, container backup
 - Manual trigger dispatches in `waitUntil` and marks job failed directly on dispatch error (no re-enqueue retry path).
 
 **Impact**
+
 - Operational behavior differs by trigger source.
 - Transient container dispatch failures may fail manual jobs more aggressively than scheduled jobs.
 
 **Recommendation**
+
 - Consider unifying manual trigger with queue enqueue path, or add equivalent retry behavior for manual dispatch failures.
 
 ### 5) Potential sensitive logging surface in webhook failure path (Low)
@@ -80,9 +88,11 @@ Reviewed Worker API routes, queue/scheduler/retention services, container backup
 - On webhook send failure, logger prints `{ url, payload }`.
 
 **Impact**
+
 - If payloads later include sensitive fields, logs may leak more than necessary.
 
 **Recommendation**
+
 - Log minimal context (`event`, `repo.id`, status) and avoid full payload logging by default.
 
 ## Suggested Next Steps (Prioritized)

@@ -6,35 +6,35 @@ Stately is not connected in this session, so there is no hosted diagram link. Th
 
 ## Coverage
 
-| Area | Files | What was read |
-| --- | --- | --- |
-| `src/services/` | 5 | Job lifecycle, scheduler, change detection, dispatch, retention |
-| `src/routes/` | 5 | Repos, jobs, runs, callbacks, health |
-| `src/queue/` | 1 | Queue consumer |
-| `src/lib/` | 3 | Auth, GitHub, webhook |
-| `src/db/` | 1 | Schema |
-| `container/` | 2 | Backup process and worker callback delivery |
-| `src/container.ts`, `src/index.ts` | 2 | Durable Object proxy and worker entry |
-| `cli/` | commands and client | HTTP client only; no lifecycle of its own |
-| `src/landing/` | static page | No stored phase |
-| `scripts/r2-migrate-keys.ts` | 1 | One-shot script, not a backup lifecycle |
+| Area                               | Files               | What was read                                                   |
+| ---------------------------------- | ------------------- | --------------------------------------------------------------- |
+| `src/services/`                    | 5                   | Job lifecycle, scheduler, change detection, dispatch, retention |
+| `src/routes/`                      | 5                   | Repos, jobs, runs, callbacks, health                            |
+| `src/queue/`                       | 1                   | Queue consumer                                                  |
+| `src/lib/`                         | 3                   | Auth, GitHub, webhook                                           |
+| `src/db/`                          | 1                   | Schema                                                          |
+| `container/`                       | 2                   | Backup process and worker callback delivery                     |
+| `src/container.ts`, `src/index.ts` | 2                   | Durable Object proxy and worker entry                           |
+| `cli/`                             | commands and client | HTTP client only; no lifecycle of its own                       |
+| `src/landing/`                     | static page         | No stored phase                                                 |
+| `scripts/r2-migrate-keys.ts`       | 1                   | One-shot script, not a backup lifecycle                         |
 
 ## Ranked candidates
 
-| Rank | Machine | Where | State | Risk | Conflict |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Job status | `src/services/job-lifecycle.ts`, `jobs.status`, `jobs.attempt` | `queued`, `running`, `completed`, `failed` | High | Two in-flight writers both pass a status read and both insert a run. Fixed. |
-| 2 | Active-job admission | `jobs_active_repo_idx`, `enqueueJob`, manual trigger, scheduler | 0 or 1 active job per repo | High | Scheduler and a second trigger both insert. Fixed. |
-| 3 | Queue handoff | `enqueueJob`, `recordFailure`, deadline sweep | Row `queued` with or without a message | High | `queue.send` throws, or the process stops, after the row is written. Fixed. |
-| 4 | Stage | `POST /internal/jobs/:id/progress`, `jobs.stage` | Six stage names, only meaningful while `running` | High | A progress write lands after completion and leaves a stage on a finished job. Fixed. |
-| 5 | Container backup | `container/server.ts` | Accepted, then clone, archive, hash, upload, metadata, callback | Medium | One callback attempt used to be swallowed. Network and 5xx are now retried. A success that arrives after the deadline sweep is still rejected. |
-| 6 | Repo schedule | `repos.enabled`, `next_run_at`, `last_backup_at`, `last_pushed_at` | Due, skipped, or backed up | Medium | Change detection is a pure function. The scheduler advances `next_run_at` when an active job blocks enqueue (#36). |
-| 7 | Repo delete | `DELETE /repos/:id` | Repo present, or gone, while a job may still be running | Medium | Delete used to remove rows under a live container. Active jobs now get 409. A new enqueue can still land after that check. |
-| 8 | Run row | `runs` inserted after the job `UPDATE` | Job terminal, run present or missing | Medium | A crash between the two statements leaves a terminal job with no run. Not closed. |
-| 9 | Container debug log | `recentJobs` in `container/server.ts` | Last 20 local labels | Low | The log can disagree with `jobs.status`. It is not the source of truth. |
-| 10 | Container process | `BackupContainer` `running` flag | Stopped or started | Low | One owner, two phases, no stored combination beyond the flag. Left as is. |
-| 11 | Run status enum | `runs.status` includes `running` | Writers only insert `completed` or `failed` | Low | `running` is not reachable. |
-| 12 | Retention | `src/services/retention.ts` | R2 object, then its row | Low | A crash after the object delete leaves a row until the next tick, which deletes it again. |
+| Rank | Machine              | Where                                                              | State                                                           | Risk   | Conflict                                                                                                                                       |
+| ---- | -------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Job status           | `src/services/job-lifecycle.ts`, `jobs.status`, `jobs.attempt`     | `queued`, `running`, `completed`, `failed`                      | High   | Two in-flight writers both pass a status read and both insert a run. Fixed.                                                                    |
+| 2    | Active-job admission | `jobs_active_repo_idx`, `enqueueJob`, manual trigger, scheduler    | 0 or 1 active job per repo                                      | High   | Scheduler and a second trigger both insert. Fixed.                                                                                             |
+| 3    | Queue handoff        | `enqueueJob`, `recordFailure`, deadline sweep                      | Row `queued` with or without a message                          | High   | `queue.send` throws, or the process stops, after the row is written. Fixed.                                                                    |
+| 4    | Stage                | `POST /internal/jobs/:id/progress`, `jobs.stage`                   | Six stage names, only meaningful while `running`                | High   | A progress write lands after completion and leaves a stage on a finished job. Fixed.                                                           |
+| 5    | Container backup     | `container/server.ts`                                              | Accepted, then clone, archive, hash, upload, metadata, callback | Medium | One callback attempt used to be swallowed. Network and 5xx are now retried. A success that arrives after the deadline sweep is still rejected. |
+| 6    | Repo schedule        | `repos.enabled`, `next_run_at`, `last_backup_at`, `last_pushed_at` | Due, skipped, or backed up                                      | Medium | Change detection is a pure function. The scheduler advances `next_run_at` when an active job blocks enqueue (#36).                             |
+| 7    | Repo delete          | `DELETE /repos/:id`                                                | Repo present, or gone, while a job may still be running         | Medium | Delete used to remove rows under a live container. Active jobs now get 409. A new enqueue can still land after that check.                     |
+| 8    | Run row              | `runs` inserted after the job `UPDATE`                             | Job terminal, run present or missing                            | Medium | A crash between the two statements leaves a terminal job with no run. Not closed.                                                              |
+| 9    | Container debug log  | `recentJobs` in `container/server.ts`                              | Last 20 local labels                                            | Low    | The log can disagree with `jobs.status`. It is not the source of truth.                                                                        |
+| 10   | Container process    | `BackupContainer` `running` flag                                   | Stopped or started                                              | Low    | One owner, two phases, no stored combination beyond the flag. Left as is.                                                                      |
+| 11   | Run status enum      | `runs.status` includes `running`                                   | Writers only insert `completed` or `failed`                     | Low    | `running` is not reachable.                                                                                                                    |
+| 12   | Retention            | `src/services/retention.ts`                                        | R2 object, then its row                                         | Low    | A crash after the object delete leaves a row until the next tick, which deletes it again.                                                      |
 
 Health (`ok` / `degraded`) and the webhook are computed per call. They are not machines.
 
@@ -44,17 +44,17 @@ Values: `jobs.status` plus `jobs.attempt` (1–4) and `jobs.deadline_at`. `markR
 
 ### Transitions
 
-| State | Event | Guard | Next | Effects | Deciding lines |
-| --- | --- | --- | --- | --- | --- |
-| (none) | Enqueue | Partial unique index allows the insert | `queued` | Insert, then `queue.send`. Delete the row if send throws | `src/services/job-lifecycle.ts:96-124` |
-| `queued` | Queue delivery | Status, idempotency key, and attempt still match | `running` | Refresh `deadline_at` | `src/services/job-lifecycle.ts:160-176` |
-| `queued` | Deadline sweep | `deadline_at` is due and status is still `queued` | `failed` | Run error: stuck in queue | `src/services/job-lifecycle.ts:420-444` |
-| `running` | Dispatch or callback failure, attempt &lt; 4 | Status still `running` and the callback names that same attempt | `queued` | Delayed queue message. A replay for an older attempt is rejected. If that send throws, the same row becomes `failed` | `src/services/job-lifecycle.ts:294-382` |
-| `running` | Failure, attempt = 4 | Same attempt still `running` | `failed` | Run stores the error | `src/services/job-lifecycle.ts:385-407` |
-| `running` | Success callback | Status still `running` and the callback names that same attempt | `completed` | One run, then artifact and `latest.json` | `src/services/job-lifecycle.ts:223-244`, `src/routes/callback.ts:174-193` |
-| `running` | Deadline sweep | `deadline_at` is due and status is still `running` | `failed` | Run error: no callback | `src/services/job-lifecycle.ts:447-471` |
-| `queued` or `running` | Cancel | Status still `queued` or `running` | `failed` | Run error: manually cancelled | `src/services/job-lifecycle.ts:499-512` |
-| `completed` or `failed` | Any of the above | The conditional update matches nothing | unchanged | `409` or `not-running` / `already-*` | The `where` clauses above |
+| State                   | Event                                        | Guard                                                           | Next        | Effects                                                                                                              | Deciding lines                                                            |
+| ----------------------- | -------------------------------------------- | --------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| (none)                  | Enqueue                                      | Partial unique index allows the insert                          | `queued`    | Insert, then `queue.send`. Delete the row if send throws                                                             | `src/services/job-lifecycle.ts:96-124`                                    |
+| `queued`                | Queue delivery                               | Status, idempotency key, and attempt still match                | `running`   | Refresh `deadline_at`                                                                                                | `src/services/job-lifecycle.ts:160-176`                                   |
+| `queued`                | Deadline sweep                               | `deadline_at` is due and status is still `queued`               | `failed`    | Run error: stuck in queue                                                                                            | `src/services/job-lifecycle.ts:420-444`                                   |
+| `running`               | Dispatch or callback failure, attempt &lt; 4 | Status still `running` and the callback names that same attempt | `queued`    | Delayed queue message. A replay for an older attempt is rejected. If that send throws, the same row becomes `failed` | `src/services/job-lifecycle.ts:294-382`                                   |
+| `running`               | Failure, attempt = 4                         | Same attempt still `running`                                    | `failed`    | Run stores the error                                                                                                 | `src/services/job-lifecycle.ts:385-407`                                   |
+| `running`               | Success callback                             | Status still `running` and the callback names that same attempt | `completed` | One run, then artifact and `latest.json`                                                                             | `src/services/job-lifecycle.ts:223-244`, `src/routes/callback.ts:174-193` |
+| `running`               | Deadline sweep                               | `deadline_at` is due and status is still `running`              | `failed`    | Run error: no callback                                                                                               | `src/services/job-lifecycle.ts:447-471`                                   |
+| `queued` or `running`   | Cancel                                       | Status still `queued` or `running`                              | `failed`    | Run error: manually cancelled                                                                                        | `src/services/job-lifecycle.ts:499-512`                                   |
+| `completed` or `failed` | Any of the above                             | The conditional update matches nothing                          | unchanged   | `409` or `not-running` / `already-*`                                                                                 | The `where` clauses above                                                 |
 
 ### Invariants
 
@@ -81,12 +81,12 @@ The phase is not a column. It is "this repo has a `queued` or `running` row". Ma
 
 ### Transitions
 
-| State | Event | Guard | Next | Effects | Deciding lines |
-| --- | --- | --- | --- | --- | --- |
-| No active job | Manual trigger or scheduler | Insert survives `jobs_active_repo_idx` | One active job | Queue message | `src/db/schema.ts:59-61`, `src/services/job-lifecycle.ts:96-114` |
-| One active job | Manual trigger | Pre-check, or the index if the pre-check races | No new row | `409` | `src/routes/repos.ts:302-314`, `src/routes/repos.ts:339-342` |
-| One active job | Scheduler | Index conflict | No new row | Log, still advance `next_run_at` | `src/services/scheduler.ts:102-116` |
-| Active job reaches `completed` or `failed` | Terminal transition | The row leaves the partial index | No active job | The repo can be enqueued again | The status updates above |
+| State                                      | Event                       | Guard                                          | Next           | Effects                          | Deciding lines                                                   |
+| ------------------------------------------ | --------------------------- | ---------------------------------------------- | -------------- | -------------------------------- | ---------------------------------------------------------------- |
+| No active job                              | Manual trigger or scheduler | Insert survives `jobs_active_repo_idx`         | One active job | Queue message                    | `src/db/schema.ts:59-61`, `src/services/job-lifecycle.ts:96-114` |
+| One active job                             | Manual trigger              | Pre-check, or the index if the pre-check races | No new row     | `409`                            | `src/routes/repos.ts:302-314`, `src/routes/repos.ts:339-342`     |
+| One active job                             | Scheduler                   | Index conflict                                 | No new row     | Log, still advance `next_run_at` | `src/services/scheduler.ts:102-116`                              |
+| Active job reaches `completed` or `failed` | Terminal transition         | The row leaves the partial index               | No active job  | The repo can be enqueued again   | The status updates above                                         |
 
 ### Invariant
 
@@ -106,12 +106,12 @@ Application replay: a second raw `INSERT` of an active job throws `UNIQUE constr
 
 `deadline_at` is set for every `queued` and `running` job (15 minutes, refreshed when the job starts or is requeued). Retry delays are at most 8 seconds.
 
-| State | Event | Guard | Next | Effects |
-| --- | --- | --- | --- | --- |
-| Inserted, message not sent | `queue.send` throws | The row is still `queued` on attempt 1 | Row deleted | A job another writer already changed is left in place. Caller gets `queue-failed` (`503` on manual trigger; scheduler does not advance `next_run_at`) |
-| `queued`, message never arrives | Cron, `deadline_at` due | Status still `queued` and deadline still due | `failed` | Run: "Job stuck in queue past deadline (queue message lost or send failed)" |
-| `running`, no callback | Cron, `deadline_at` due | Status still `running` and deadline still due | `failed` | Run: "Job exceeded deadline without callback" |
-| `queued`, deadline in the future | Cron | Deadline predicate misses | Stays `queued` | No run |
+| State                            | Event                   | Guard                                         | Next           | Effects                                                                                                                                               |
+| -------------------------------- | ----------------------- | --------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inserted, message not sent       | `queue.send` throws     | The row is still `queued` on attempt 1        | Row deleted    | A job another writer already changed is left in place. Caller gets `queue-failed` (`503` on manual trigger; scheduler does not advance `next_run_at`) |
+| `queued`, message never arrives  | Cron, `deadline_at` due | Status still `queued` and deadline still due  | `failed`       | Run: "Job stuck in queue past deadline (queue message lost or send failed)"                                                                           |
+| `running`, no callback           | Cron, `deadline_at` due | Status still `running` and deadline still due | `failed`       | Run: "Job exceeded deadline without callback"                                                                                                         |
+| `queued`, deadline in the future | Cron                    | Deadline predicate misses                     | Stays `queued` | No run                                                                                                                                                |
 
 The sweep runs before enqueue (`src/services/scheduler.ts:67`), so a due repo whose only active job is already past its deadline is failed and then replaced on that tick.
 
@@ -147,13 +147,13 @@ What still does not hold: if every callback attempt fails, the job stays `runnin
 
 `evaluateBackupNeed` (`src/services/change-detection.ts:18-42`) does not store a phase. Given the repo columns and GitHub `pushed_at`:
 
-| Condition | Decision |
-| --- | --- |
-| No `last_backup_at` | Run, `first_backup` |
+| Condition                                     | Decision                    |
+| --------------------------------------------- | --------------------------- |
+| No `last_backup_at`                           | Run, `first_backup`         |
 | Last backup older than `min_full_backup_days` | Run, `periodic_full_backup` |
-| GitHub `pushed_at` missing | Run, `github_unreachable` |
-| `last_pushed_at` equals current `pushed_at` | Skip, advance `next_run_at` |
-| Otherwise | Run, `changes_detected` |
+| GitHub `pushed_at` missing                    | Run, `github_unreachable`   |
+| `last_pushed_at` equals current `pushed_at`   | Skip, advance `next_run_at` |
+| Otherwise                                     | Run, `changes_detected`     |
 
 `enabled = false` keeps the repo out of the due query. Disabling does not cancel a job already `queued` or `running`.
 
@@ -165,13 +165,13 @@ The check and the delete are still two steps. An enqueue that commits after the 
 
 ## What was fixed, by issue
 
-| Issue | Bug | Fix |
-| --- | --- | --- |
-| #39 | Overlapping complete, failure, deadline, cancel, and progress | Conditional `UPDATE`s; a run or retry message is written only when the update matches |
-| #36 | Two active jobs per repo | Partial unique index; trigger returns 409; scheduler skips and still advances `next_run_at` |
-| #40 | `queued` row with no message | Delete the row if the first send throws; fail the job if a retry send throws; sweep `queued` jobs past `deadline_at` |
-| #41 | Callback posted once | Retry network errors and 5xx, up to three attempts |
-| #42 | Delete under a live backup | 409 while a job is `queued` or `running` |
+| Issue | Bug                                                           | Fix                                                                                                                  |
+| ----- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| #39   | Overlapping complete, failure, deadline, cancel, and progress | Conditional `UPDATE`s; a run or retry message is written only when the update matches                                |
+| #36   | Two active jobs per repo                                      | Partial unique index; trigger returns 409; scheduler skips and still advances `next_run_at`                          |
+| #40   | `queued` row with no message                                  | Delete the row if the first send throws; fail the job if a retry send throws; sweep `queued` jobs past `deadline_at` |
+| #41   | Callback posted once                                          | Retry network errors and 5xx, up to three attempts                                                                   |
+| #42   | Delete under a live backup                                    | 409 while a job is `queued` or `running`                                                                             |
 
 ## Still reachable
 

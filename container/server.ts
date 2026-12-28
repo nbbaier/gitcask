@@ -214,7 +214,7 @@ async function processBackup(payload: BackupRequest): Promise<void> {
       },
     });
 
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const timestamp = new Date().toISOString().replace(/[:.]/gu, "-");
     const objectKey = `${object_key_prefix}${timestamp}_${job_id}.tar.gz`;
 
     await s3.send(

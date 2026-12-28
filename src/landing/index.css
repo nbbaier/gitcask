@@ -624,6 +624,7 @@ h1 .accent-word {
   border-bottom: 1px solid var(--line);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: selector order is cascade-sensitive; do not reorder */
 .spec .idx {
   font-family: var(--mono);
   font-size: 12px;
@@ -667,6 +668,7 @@ h1 .accent-word {
   background: var(--blue-soft);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: selector order is cascade-sensitive; do not reorder */
 .feature .idx {
   display: block;
   margin-bottom: 22px;

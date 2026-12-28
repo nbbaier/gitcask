@@ -60,21 +60,23 @@ for (const job of staleJobs) {
 
 ## Commands you will need
 
-| Purpose   | Command                              | Expected on success |
-|-----------|--------------------------------------|---------------------|
-| Install   | `bun install`                        | exit 0              |
-| Typecheck | `bun run typecheck`                  | exit 0              |
-| Tests     | `bun run test`                       | all pass            |
-| One file  | `bunx vitest run test/scheduler.test.ts` | file passes    |
-| Lint      | `bun run check`                      | exit 0              |
+| Purpose   | Command                                  | Expected on success |
+| --------- | ---------------------------------------- | ------------------- |
+| Install   | `bun install`                            | exit 0              |
+| Typecheck | `bun run typecheck`                      | exit 0              |
+| Tests     | `bun run test`                           | all pass            |
+| One file  | `bunx vitest run test/scheduler.test.ts` | file passes         |
+| Lint      | `bun run check`                          | exit 0              |
 
 ## Scope
 
 **In scope** (the only files you should modify):
+
 - `test/scheduler.test.ts` (add a `describe` block)
 - `test/api.test.ts` (add a `describe` block)
 
 **Out of scope** (do NOT touch):
+
 - `src/**` — this plan is test-only. If a test you write fails because of an apparent bug in `src/`, that is a STOP condition (report it; plans 004/005 change this code deliberately).
 - `test/helpers/migrations.ts` — the inline schema there already includes everything needed.
 

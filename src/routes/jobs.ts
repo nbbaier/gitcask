@@ -1,9 +1,7 @@
 import { and, eq, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
 import * as schema from "../db/schema.ts";
-// biome-ignore lint/performance/noNamespaceImport: lifecycle is consumed as a namespace
 import * as lifecycle from "../services/job-lifecycle.ts";
 import type { Env } from "../types.ts";
 

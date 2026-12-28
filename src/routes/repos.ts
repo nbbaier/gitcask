@@ -1,7 +1,6 @@
 import { and, eq, inArray, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
 import * as schema from "../db/schema.ts";
 import { fetchGitHubRepo } from "../lib/github.ts";
 import { enqueueJob } from "../services/job-lifecycle.ts";
@@ -272,6 +271,7 @@ app.delete("/:id", async (c) => {
   const prefix = `repos/${existing.owner}/${existing.name}/`;
   let cursor: string | undefined;
   do {
+    // biome-ignore lint/performance/noAwaitInLoops: cursor pagination is sequential by definition
     const listed = await c.env.BUCKET.list({ prefix, cursor });
     if (listed.objects.length > 0) {
       await Promise.all(

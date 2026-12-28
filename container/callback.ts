@@ -8,8 +8,9 @@ export async function postWorkerJson(
 ): Promise<{ delivered: boolean; status?: number; error?: string }> {
   let lastError = "unknown error";
 
-  for (let attempt = 1; attempt <= CALLBACK_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= CALLBACK_ATTEMPTS; attempt += 1) {
     try {
+      // biome-ignore lint/performance/noAwaitInLoops: retries are sequential by design
       const res = await fetchImpl(url, {
         method: "POST",
         headers: {

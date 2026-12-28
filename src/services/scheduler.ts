@@ -1,6 +1,6 @@
 import { and, eq, lte, or } from "drizzle-orm";
-import { type DrizzleD1Database, drizzle } from "drizzle-orm/d1";
-// biome-ignore lint/performance/noNamespaceImport: We need to import the schema as a namespace
+import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../db/schema.ts";
 import { fetchGitHubRepo } from "../lib/github.ts";
 import type { Env } from "../types.ts";
@@ -48,6 +48,7 @@ async function failJobsPastDeadline(db: DB, timestamp: string): Promise<void> {
   }
 
   for (const job of staleJobs) {
+    // biome-ignore lint/performance/noAwaitInLoops: stale-job updates are sequential D1 writes
     const result = await markFailedByDeadline(db, job.id);
     if (!result.ok) {
       console.log("[scheduler] could not mark stale job failed", {
@@ -79,6 +80,7 @@ export async function handleScheduledEvent(env: Env): Promise<void> {
   console.log("[scheduler] repos due for backup", { count: dueRepos.length });
 
   for (const repo of dueRepos) {
+    // biome-ignore lint/performance/noAwaitInLoops: evaluate repos one at a time to pace GitHub API calls
     const github = await fetchGitHubRepo(repo.owner, repo.name, env.GITHUB_PAT);
     const decision = evaluateBackupNeed(
       repo,

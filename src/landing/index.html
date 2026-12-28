@@ -131,10 +131,10 @@
             <span class="tag">fig. 01 — system, exploded view</span>
           </div>
           <div class="pipe-flow" id="pipe-flow">
+            <!-- biome-ignore-start lint/a11y/noNoninteractiveTabindex: keyboard-focusable readout nodes; the comment cannot live inside a start tag (browsers misparse it as attributes) -->
             <div
               class="node"
               data-readout="GitHub is never written to — gitcask only reads, on the interval you set."
-              <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: focus target for the hover/focus readout -->
               tabindex="0"
             >
               <span aria-hidden="true" class="idx">01</span>
@@ -146,7 +146,6 @@
             <div
               class="node"
               data-readout="The worker schedules jobs and pushes them onto a Cloudflare Queue — no cron guesswork."
-              <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: focus target for the hover/focus readout -->
               tabindex="0"
             >
               <span aria-hidden="true" class="idx">02</span>
@@ -160,7 +159,6 @@
             <div
               class="node"
               data-readout="A container clones the repo in isolation, so credentials and git never touch the worker."
-              <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: focus target for the hover/focus readout -->
               tabindex="0"
             >
               <span aria-hidden="true" class="idx">03</span>
@@ -174,7 +172,6 @@
             <div
               class="node"
               data-readout="Artifacts land checksummed in an R2 bucket in your Cloudflare account. Yours to keep."
-              <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: focus target for the hover/focus readout -->
               tabindex="0"
             >
               <span aria-hidden="true" class="idx">04</span>
@@ -182,6 +179,7 @@
               <div class="title">Your mirror</div>
               <div class="desc">Checksummed artifacts in a bucket you own.</div>
             </div>
+            <!-- biome-ignore-end lint/a11y/noNoninteractiveTabindex: keyboard-focusable readout nodes -->
           </div>
           <div class="readout" role="status">
             <span class="tag">readout</span>

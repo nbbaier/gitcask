@@ -55,8 +55,7 @@
               >
               <a class="button" href="#use-cases">View use cases</a>
             </div>
-            <!-- biome-ignore lint/a11y/useAriaPropsSupportedByRole: labeled stat group, verified presentational -->
-            <div aria-label="Built on Cloudflare" class="stats reveal d5">
+            <fieldset aria-label="Built on Cloudflare" class="stats reveal d5">
               <div class="stat">
                 <span class="stat-label">storage</span>
                 <span class="stat-value">R2</span>
@@ -69,7 +68,7 @@
                 <span class="stat-label">jobs</span>
                 <span class="stat-value">Queues</span>
               </div>
-            </div>
+            </fieldset>
           </div>
           <div class="hero-panel">
             <div class="card reveal d3" id="install">
@@ -78,9 +77,7 @@
                 <span class="tag" style="color: var(--line-strong);">sh</span>
               </div>
               <div class="card-body">
-                <!-- biome-ignore lint/a11y/useAriaPropsSupportedByRole: labeled code block, content is also readable text -->
                 <pre
-                  aria-label="Install and deploy command"
                   class="terminal"
                 ><span class="prompt" aria-hidden="true">$ </span>bun install &amp;&amp; bunx wrangler deploy <span class="caret" aria-hidden="true"></span></pre>
               </div>

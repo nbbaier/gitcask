@@ -277,6 +277,10 @@ h1 .accent-word {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+  min-inline-size: 0;
+  padding: 0;
+  /* fieldset reset: neutralize UA styles so the group renders like the div it replaced */
+  margin: 0;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
